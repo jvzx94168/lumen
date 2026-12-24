@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.4 - Clean, Warm & Minimalist Typecho Reading Theme
+   Lumen v1.0.5 - Clean, Warm & Minimalist Typecho Reading Theme
    Single/Dual-Column Layout / Fixed Glass Header / Light & Dark Modes
    Floating & Compact TOC / Pinned Code Toolbar / Responsive Mobile Drawer
    ========================================================================== */
@@ -1036,6 +1036,7 @@ body.head-fixed #header {
 .post-content .code-block {
   position: relative;
   margin: 1.4em 0;
+  scroll-margin-top: calc(var(--header-offset, 72px) + 18px);
   border: 1px solid var(--code-border);
   border-radius: var(--radius-md);
   background: var(--code-bg);
@@ -1050,6 +1051,52 @@ body.head-fixed #header {
   box-shadow: none;
   padding: 40px 20px 18px;
   background: transparent;
+}
+
+.post-content .code-block.no-toolbar > pre {
+  padding-top: 18px;
+}
+
+.post-content .code-block.is-folded > pre {
+  max-height: 290px;
+  overflow-y: hidden;
+}
+
+.post-content .code-block.is-folded::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 34px;
+  height: 58px;
+  background: linear-gradient(to bottom, transparent, var(--code-bg));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.code-fold-btn {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.025);
+  color: #94a3b8;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.code-fold-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
 }
 
 .post-content pre.has-code-tools {
@@ -1097,12 +1144,32 @@ body.head-fixed #header {
   z-index: 2;
 }
 
+.code-lang-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.code-lang-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-marker);
+  opacity: 0.9;
+  flex-shrink: 0;
+}
+
+:root[data-theme="dark"] .code-lang-dot {
+  box-shadow: 0 0 6px var(--accent-glow);
+}
+
 .code-lang {
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: rgba(203, 213, 225, 0.55);
+  color: rgba(203, 213, 225, 0.65);
   user-select: none;
 }
 
@@ -1133,6 +1200,20 @@ body.head-fixed #header {
 .code-copy-btn:hover {
   background: rgba(255, 255, 255, 0.18);
   color: #ffffff;
+}
+
+.code-copy-btn.is-copied {
+  opacity: 1;
+  color: #86efac;
+  border-color: rgba(134, 239, 172, 0.36);
+  background: rgba(134, 239, 172, 0.12);
+}
+
+.code-copy-btn.is-failed {
+  opacity: 1;
+  color: #fda4af;
+  border-color: rgba(253, 164, 175, 0.36);
+  background: rgba(253, 164, 175, 0.12);
 }
 
 /* Highlight.js Dark-Terminal-Friendly Palette */
@@ -2596,6 +2677,10 @@ body.toc-compact .toc-mobile-panel.is-open {
     padding: 38px 14px 14px;
   }
 
+  .post-content .code-block.no-toolbar > pre {
+    padding: 14px;
+  }
+
   .post-content a.heading-anchor {
     display: none;
   }
@@ -2680,6 +2765,7 @@ body.toc-compact .toc-mobile-panel.is-open {
   .post-toc,
   .toc-mobile-panel,
   .code-toolbar,
+  .code-fold-btn,
   .heading-anchor,
   .respond,
   .post-near {
@@ -2696,6 +2782,11 @@ body.toc-compact .toc-mobile-panel.is-open {
     max-width: 100% !important;
     padding: 0 !important;
   }
+  .post-content .code-block.is-folded > pre {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .post-content .code-block.is-folded::after,
   .error-page::before,
   #footer::before {
     display: none !important;

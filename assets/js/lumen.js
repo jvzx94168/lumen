@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.4 - Clean, Warm & Minimalist Vanilla JS Engine
+   Lumen v1.0.5 - Clean, Warm & Minimalist Vanilla JS Engine
    Theme Toggle / Fixed Header / Reading Progress / Mobile Drawer
    Search Auto-Collapse / Pinned Code Toolbar + Copy / Table Wrap
    Floating & Compact TOC / Back to Top / Optional Music / Pjax & Ajax
@@ -410,61 +410,118 @@
   }
 
   function enhanceCodeBlocks() {
-    if (CFG.codeCopy === false) return;
+    var wantCopy = CFG.codeCopy !== false;
+    var wantFold = CFG.codeFold !== false;
+    if (!wantCopy && !wantFold) return;
+
     document.querySelectorAll(".post-content pre").forEach(function (pre) {
-      if (pre.parentElement && pre.parentElement.classList.contains("code-block")) return;
+      var wrapper = pre.parentElement && pre.parentElement.classList.contains("code-block")
+        ? pre.parentElement
+        : null;
       var code = pre.querySelector("code");
 
-      var lang = "";
-      var cls = ((code && code.className) || pre.className || "").split(/\s+/);
-      for (var i = 0; i < cls.length; i++) {
-        var m = cls[i].match(/^(?:language-|lang-)([a-z0-9_+#-]+)$/i);
-        if (m) {
-          lang = m[1];
-          break;
+      if (!wrapper) {
+        wrapper = document.createElement("div");
+        wrapper.className = "code-block" + (wantCopy ? "" : " no-toolbar");
+
+        if (pre.parentNode) {
+          pre.parentNode.insertBefore(wrapper, pre);
+          wrapper.appendChild(pre);
+        }
+
+        if (wantCopy) {
+          var lang = "";
+          var cls = ((code && code.className) || pre.className || "").split(/\s+/);
+          for (var i = 0; i < cls.length; i++) {
+            var m = cls[i].match(/^(?:language-|lang-)([a-z0-9_+#-]+)$/i);
+            if (m) {
+              lang = m[1];
+              break;
+            }
+          }
+
+          var bar = document.createElement("div");
+          bar.className = "code-toolbar";
+
+          var langWrap = document.createElement("span");
+          langWrap.className = "code-lang-wrap";
+
+          var dot = document.createElement("span");
+          dot.className = "code-lang-dot";
+          dot.setAttribute("aria-hidden", "true");
+
+          var langEl = document.createElement("span");
+          langEl.className = "code-lang";
+          langEl.textContent = lang;
+
+          langWrap.appendChild(dot);
+          langWrap.appendChild(langEl);
+
+          var btn = document.createElement("button");
+          btn.className = "code-copy-btn";
+          btn.type = "button";
+          btn.textContent = "复制";
+          var copyTimer = null;
+          btn.addEventListener("click", function () {
+            var target = code || pre;
+            var raw = target.textContent || target.innerText || "";
+            if (copyTimer) clearTimeout(copyTimer);
+            copyText(raw).then(
+              function () {
+                btn.classList.remove("is-failed");
+                btn.classList.add("is-copied");
+                btn.textContent = "✓ 已复制";
+                copyTimer = setTimeout(function () {
+                  btn.classList.remove("is-copied");
+                  btn.textContent = "复制";
+                }, 1600);
+              },
+              function () {
+                btn.classList.remove("is-copied");
+                btn.classList.add("is-failed");
+                btn.textContent = "复制失败";
+                copyTimer = setTimeout(function () {
+                  btn.classList.remove("is-failed");
+                  btn.textContent = "复制";
+                }, 1600);
+              }
+            );
+          });
+
+          bar.appendChild(langWrap);
+          bar.appendChild(btn);
+          wrapper.insertBefore(bar, pre);
         }
       }
 
-      var wrapper = document.createElement("div");
-      wrapper.className = "code-block";
-
-      var bar = document.createElement("div");
-      bar.className = "code-toolbar";
-
-      var langEl = document.createElement("span");
-      langEl.className = "code-lang";
-      langEl.textContent = lang;
-
-      var btn = document.createElement("button");
-      btn.className = "code-copy-btn";
-      btn.type = "button";
-      btn.textContent = "复制";
-      btn.addEventListener("click", function () {
-        var target = code || pre;
-        var raw = target.textContent || target.innerText || "";
-        copyText(raw).then(
-          function () {
-            btn.textContent = "已复制";
-            setTimeout(function () {
-              btn.textContent = "复制";
-            }, 1600);
-          },
-          function () {
-            btn.textContent = "复制失败";
-            setTimeout(function () {
-              btn.textContent = "复制";
-            }, 1600);
-          }
-        );
-      });
-
-      bar.appendChild(langEl);
-      bar.appendChild(btn);
-
-      if (pre.parentNode) {
-        pre.parentNode.insertBefore(wrapper, pre);
-        wrapper.appendChild(bar);
-        wrapper.appendChild(pre);
+      if (wantFold && !wrapper.getAttribute("data-fold-checked")) {
+        var rawText = ((code || pre).textContent || "").replace(/\r?\n$/, "");
+        var lineCount = rawText ? rawText.split(/\r?\n/).length : 0;
+        if (pre.scrollHeight > 480 && lineCount >= 22) {
+          wrapper.setAttribute("data-fold-checked", "1");
+          wrapper.classList.add("is-folded");
+          var foldBtn = document.createElement("button");
+          foldBtn.type = "button";
+          foldBtn.className = "code-fold-btn";
+          foldBtn.setAttribute("aria-expanded", "false");
+          foldBtn.textContent = "展开全部（" + lineCount + " 行）";
+          foldBtn.addEventListener("click", function () {
+            var isFolded = wrapper.classList.toggle("is-folded");
+            foldBtn.setAttribute("aria-expanded", isFolded ? "false" : "true");
+            foldBtn.textContent = isFolded ? "展开全部（" + lineCount + " 行）" : "收起代码";
+            if (isFolded) {
+              var headerEl = document.getElementById("header");
+              var hOff = headerEl ? Math.ceil(headerEl.getBoundingClientRect().height) + 18 : 88;
+              var rect = wrapper.getBoundingClientRect();
+              if (rect.top < hOff) {
+                wrapper.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            }
+          });
+          wrapper.appendChild(foldBtn);
+        } else if (pre.scrollHeight > 0) {
+          wrapper.setAttribute("data-fold-checked", "1");
+        }
       }
     });
   }
@@ -1094,7 +1151,7 @@
 
     if (window.console && window.console.log) {
       window.console.log(
-        "%c Lumen v1.0.4 %c 清爽而有温度 ",
+        "%c Lumen v1.0.5 %c 清爽而有温度 ",
         "color:#fff;background:#356bd8;padding:3px 6px;border-radius:3px 0 0 3px;font-weight:600",
         "color:#e2e8f0;background:#171d29;padding:3px 6px;border-radius:0 3px 3px 0"
       );

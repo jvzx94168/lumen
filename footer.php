@@ -52,6 +52,7 @@ window.LUMEN_CONFIG = <?php echo json_encode(array(
     'defaultTheme' => (string)lumen_option('colorTheme', 'auto'),
     'catalog'      => $lumenCatalogMode,
     'codeCopy'     => lumen_is_on('codeCopy', true),
+    'codeFold'     => lumen_is_on('codeFold', true),
 )); ?>;
 </script>
 <?php if ($lumenNeedJq): ?>

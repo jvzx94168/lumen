@@ -1,7 +1,7 @@
 <?php
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-define('LUMEN_VERSION', '1.0.4');
+define('LUMEN_VERSION', '1.0.5');
 
 $lumenGravatar = Helper::options()->GravatarUrl;
 if (!defined('__TYPECHO_GRAVATAR_PREFIX__') && !empty($lumenGravatar)) {
@@ -190,6 +190,15 @@ function themeConfig($form) {
         _t('自动识别代码块语言并固定在顶部工具栏（横向滚动不遮挡，兼容 HTTP 与 HTTPS）。')
     );
     $form->addInput($codeCopy);
+
+    $codeFold = new Typecho_Widget_Helper_Form_Element_Radio(
+        'codeFold',
+        array(1 => _t('启用'), 0 => _t('关闭')),
+        1,
+        _t('长代码块自动折叠'),
+        _t('仅对高度超过 480px 且不少于 22 行的长代码块生效，底部提供展开/收起按钮；复制按钮始终复制完整代码。')
+    );
+    $form->addInput($codeFold);
 
     /* ---------- 文章列表与元信息 ---------- */
     $excerptMode = new Typecho_Widget_Helper_Form_Element_Radio(
