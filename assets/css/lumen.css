@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.5 - Clean, Warm & Minimalist Typecho Reading Theme
+   Lumen v1.0.6 - Clean, Warm & Minimalist Typecho Reading Theme
    Single/Dual-Column Layout / Fixed Glass Header / Light & Dark Modes
    Floating & Compact TOC / Pinned Code Toolbar / Responsive Mobile Drawer
    ========================================================================== */
@@ -29,6 +29,17 @@
   --accent-underline: rgba(53, 107, 216, 0.32);
   --accent-glow: transparent;
   --dot-color: rgba(100, 116, 139, 0.16);
+
+  /* Callout Tokens (Low-Saturation Harmonious) */
+  --callout-note-bg: #f2f6ff;
+  --callout-note-border: #4776e6;
+  --callout-note-title: #2952b8;
+  --callout-tip-bg: #f0fdf9;
+  --callout-tip-border: #0d9488;
+  --callout-tip-title: #0f766e;
+  --callout-warning-bg: #fffbeb;
+  --callout-warning-border: #d97706;
+  --callout-warning-title: #b45309;
 
   /* Code & Content Components */
   --inline-code-bg: #f3f5f8;
@@ -86,6 +97,16 @@
   --accent-underline: rgba(96, 165, 250, 0.36);
   --accent-glow: rgba(96, 165, 250, 0.30);
   --dot-color: rgba(148, 163, 184, 0.14);
+
+  --callout-note-bg: rgba(91, 138, 245, 0.10);
+  --callout-note-border: #60a5fa;
+  --callout-note-title: #93c5fd;
+  --callout-tip-bg: rgba(45, 212, 191, 0.10);
+  --callout-tip-border: #2dd4bf;
+  --callout-tip-title: #5eead4;
+  --callout-warning-bg: rgba(245, 158, 11, 0.10);
+  --callout-warning-border: #f59e0b;
+  --callout-warning-title: #fbbf24;
 
   --inline-code-bg: #1e2533;
   --inline-code-border: #2e374a;
@@ -1249,6 +1270,63 @@ body.head-fixed #header {
 
 .post-content blockquote p {
   margin: 0.45em 0;
+}
+
+.post-content blockquote.is-callout {
+  padding: 13px 18px;
+}
+
+.post-content blockquote.is-callout .callout-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 0.87rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.post-content blockquote.is-callout .callout-title svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.post-content blockquote.is-callout > .callout-title + p {
+  margin-top: 0;
+}
+
+.post-content blockquote.is-callout > :last-child {
+  margin-bottom: 0;
+}
+
+.post-content blockquote.is-note,
+.post-content blockquote.is-info {
+  background: var(--callout-note-bg);
+  border-left-color: var(--callout-note-border);
+}
+
+.post-content blockquote.is-note .callout-title,
+.post-content blockquote.is-info .callout-title {
+  color: var(--callout-note-title);
+}
+
+.post-content blockquote.is-tip {
+  background: var(--callout-tip-bg);
+  border-left-color: var(--callout-tip-border);
+}
+
+.post-content blockquote.is-tip .callout-title {
+  color: var(--callout-tip-title);
+}
+
+.post-content blockquote.is-warning {
+  background: var(--callout-warning-bg);
+  border-left-color: var(--callout-warning-border);
+}
+
+.post-content blockquote.is-warning .callout-title {
+  color: var(--callout-warning-title);
 }
 
 .post-content ul,
@@ -2785,6 +2863,10 @@ body.toc-compact .toc-mobile-panel.is-open {
   .post-content .code-block.is-folded > pre {
     max-height: none !important;
     overflow: visible !important;
+  }
+  .post-content blockquote.is-callout {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
   .post-content .code-block.is-folded::after,
   .error-page::before,

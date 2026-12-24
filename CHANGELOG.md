@@ -2,6 +2,17 @@
 
 本文档记录 **Lumen** 主题的版本变更，格式参考 Keep a Changelog。
 
+## [1.0.6] - 2026-12-24
+
+写作表达增强版本，**零后台配置变更**，可直接覆盖 `v1.0.5`。
+
+### 新增 (Added)
+- **温和的 Markdown 提示块（Callout）**：原生识别正文引用中的 `> [!NOTE]`、`> [!INFO]`、`> [!TIP]` 与 `> [!WARNING]`（不区分大小写），渲染为低饱和度图标提示卡片，兼顾浅色与暗黑模式对比度，支持无 JS 时优雅退化为普通引用块；打印模式补充 `break-inside: avoid` 避免跨页截断。
+
+### 优化 (Changed)
+- 提升 `LUMEN_VERSION`、`index.php`、`lumen.css` 与 `lumen.js` 至 `1.0.6`，自动刷新静态资源缓存。
+- `README.md` 补充 Callout 语法示例与特性说明。
+
 ## [1.0.5] - 2026-12-24
 
 代码块体验进阶版本，新增 1 个可选开关 `codeFold`（默认开启），保持 `index.php` `@link https://jvzx.de` 同步，可直接覆盖 `v1.0.4`。

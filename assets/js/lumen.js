@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.5 - Clean, Warm & Minimalist Vanilla JS Engine
+   Lumen v1.0.6 - Clean, Warm & Minimalist Vanilla JS Engine
    Theme Toggle / Fixed Header / Reading Progress / Mobile Drawer
    Search Auto-Collapse / Pinned Code Toolbar + Copy / Table Wrap
    Floating & Compact TOC / Back to Top / Optional Music / Pjax & Ajax
@@ -553,6 +553,54 @@
     });
   }
 
+  /* 8.1 Mild Markdown Callouts (> [!NOTE] / [!INFO] / [!TIP] / [!WARNING]) */
+  function enhanceCallouts() {
+    var META = {
+      note: {
+        label: "说明",
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+      },
+      info: {
+        label: "信息",
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+      },
+      tip: {
+        label: "提示",
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2Z"/></svg>'
+      },
+      warning: {
+        label: "注意",
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+      }
+    };
+    var pattern = /^\s*\[!(NOTE|TIP|INFO|WARNING)\](?:[ \t]*(?:<br\s*\/?>|\r?\n)[ \t]*|[ \t]+|$)/i;
+
+    document.querySelectorAll(".post-content blockquote").forEach(function (bq) {
+      if (bq.classList.contains("is-callout")) return;
+      var firstEl = bq.firstElementChild;
+      if (!firstEl || firstEl.tagName !== "P") return;
+      var match = firstEl.innerHTML.match(pattern);
+      if (!match) return;
+
+      var kind = match[1].toLowerCase();
+      var info = META[kind];
+      if (!info) return;
+
+      var rest = firstEl.innerHTML.slice(match[0].length);
+      if (rest.replace(/<br\s*\/?>|\s|&nbsp;/gi, "") === "") {
+        bq.removeChild(firstEl);
+      } else {
+        firstEl.innerHTML = rest;
+      }
+
+      var title = document.createElement("div");
+      title.className = "callout-title";
+      title.innerHTML = info.icon + "<span>" + info.label + "</span>";
+      bq.classList.add("is-callout", "is-" + kind);
+      bq.insertBefore(title, bq.firstChild);
+    });
+  }
+
   /* Helper: ensure heading has a unique non-empty anchor ID */
   function ensureHeadingId(heading, index) {
     if (heading.id) return heading.id;
@@ -580,7 +628,7 @@
     return parts.join("").trim();
   }
 
-  /* 8.1 Hover # Anchor Copy on Single Post Headings */
+  /* 8.2 Hover # Anchor Copy on Single Post Headings */
   function enhanceHeadingAnchors() {
     var main = document.getElementById("main");
     var posts = main ? main.querySelectorAll(".post") : [];
@@ -988,6 +1036,7 @@
     enhanceCodeBlocks();
     enhanceTables();
     enhanceLinkIcons();
+    enhanceCallouts();
     buildToc();
     enhanceHeadingAnchors();
   }
@@ -1151,7 +1200,7 @@
 
     if (window.console && window.console.log) {
       window.console.log(
-        "%c Lumen v1.0.5 %c 清爽而有温度 ",
+        "%c Lumen v1.0.6 %c 清爽而有温度 ",
         "color:#fff;background:#356bd8;padding:3px 6px;border-radius:3px 0 0 3px;font-weight:600",
         "color:#e2e8f0;background:#171d29;padding:3px 6px;border-radius:0 3px 3px 0"
       );
