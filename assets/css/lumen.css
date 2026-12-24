@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.1 - Clean, Warm & Minimalist Typecho Reading Theme
+   Lumen v1.0.2 - Clean, Warm & Minimalist Typecho Reading Theme
    Single/Dual-Column Layout / Fixed Glass Header / Light & Dark Modes
    Floating & Compact TOC / Pinned Code Toolbar / Responsive Mobile Drawer
    ========================================================================== */
@@ -27,6 +27,8 @@
   --accent-marker: #6483d6;
   --accent-soft: rgba(53, 107, 216, 0.09);
   --accent-underline: rgba(53, 107, 216, 0.32);
+  --accent-glow: transparent;
+  --dot-color: rgba(100, 116, 139, 0.16);
 
   /* Code & Content Components */
   --inline-code-bg: #f3f5f8;
@@ -82,6 +84,8 @@
   --accent-marker: #7aa2f7;
   --accent-soft: rgba(96, 165, 250, 0.13);
   --accent-underline: rgba(96, 165, 250, 0.36);
+  --accent-glow: rgba(96, 165, 250, 0.30);
+  --dot-color: rgba(148, 163, 184, 0.14);
 
   --inline-code-bg: #1e2533;
   --inline-code-border: #2e374a;
@@ -101,7 +105,7 @@
 
   --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
   --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.5);
-  --shadow-header: 0 4px 18px rgba(0, 0, 0, 0.38), 0 1px 0 rgba(96, 165, 250, 0.08);
+  --shadow-header: 0 4px 18px rgba(0, 0, 0, 0.38), 0 1px 0 var(--accent-soft);
 }
 
 /* Optional Accent Presets */
@@ -122,6 +126,7 @@
   --accent-marker: #2dd4bf;
   --accent-soft: rgba(45, 212, 191, 0.13);
   --accent-underline: rgba(45, 212, 191, 0.36);
+  --accent-glow: rgba(45, 212, 191, 0.28);
   --quote-bg: rgba(20, 184, 166, 0.1);
   --quote-border: #14b8a6;
 }
@@ -143,6 +148,7 @@
   --accent-marker: #818cf8;
   --accent-soft: rgba(129, 140, 248, 0.14);
   --accent-underline: rgba(129, 140, 248, 0.38);
+  --accent-glow: rgba(129, 140, 248, 0.30);
   --quote-bg: rgba(99, 102, 241, 0.11);
   --quote-border: #6366f1;
 }
@@ -164,6 +170,7 @@
   --accent-marker: #94a3b8;
   --accent-soft: rgba(148, 163, 184, 0.14);
   --accent-underline: rgba(148, 163, 184, 0.36);
+  --accent-glow: rgba(148, 163, 184, 0.24);
   --quote-bg: rgba(148, 163, 184, 0.1);
   --quote-border: #64748b;
 }
@@ -173,6 +180,28 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+/* View Transitions Smooth Theme Reveal */
+.is-theme-switching,
+.is-theme-switching *,
+.is-theme-switching *::before,
+.is-theme-switching *::after {
+  transition: none !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
 }
 
 html {
@@ -292,6 +321,10 @@ body.one-col #main {
   height: 100%;
   background: var(--accent);
   transition: width 0.08s linear;
+}
+
+:root[data-theme="dark"] .reading-progress span {
+  box-shadow: 0 0 8px var(--accent-glow);
 }
 
 #pjax-bar {
@@ -666,6 +699,11 @@ body.head-fixed #header {
   color: var(--accent);
   border-color: var(--accent);
   background-color: var(--accent-soft);
+}
+
+:root[data-theme="dark"] .theme-toggle-btn:hover,
+:root[data-theme="dark"] .tool-btn:hover {
+  box-shadow: 0 0 12px -4px var(--accent-glow);
 }
 
 .theme-toggle-btn:active {
@@ -1751,8 +1789,31 @@ body.head-fixed #header {
 }
 
 .error-page {
-  margin: 80px 0 100px;
+  position: relative;
+  margin: 64px 0 88px;
+  padding: 56px 20px;
   text-align: center;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.error-page::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 20px 20px;
+  -webkit-mask-image: radial-gradient(ellipse 68% 68% at 50% 50%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 68% 68% at 50% 50%, #000 35%, transparent 100%);
+  pointer-events: none;
+}
+
+.error-page > * {
+  position: relative;
+  z-index: 1;
 }
 
 .error-page .error-code {
@@ -1849,12 +1910,33 @@ body.head-fixed #header {
 
 /* 13. Footer */
 #footer {
+  position: relative;
   margin-top: 56px;
-  padding: 28px 0 40px;
+  padding: 34px 0 42px;
   border-top: 1px solid var(--border-color);
   text-align: center;
   font-size: 0.84rem;
   color: var(--text-muted);
+  overflow: hidden;
+}
+
+#footer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 76px;
+  background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+  background-size: 20px 20px;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent);
+  pointer-events: none;
+}
+
+#footer > .container {
+  position: relative;
+  z-index: 1;
 }
 
 #footer p {
@@ -1968,7 +2050,7 @@ body.head-fixed #header {
   }
 
   :root[data-theme="dark"] .post-toc-link.is-active {
-    box-shadow: inset 2px 0 10px -4px var(--accent);
+    box-shadow: inset 2px 0 12px -4px var(--accent-glow);
   }
 }
 
@@ -2535,5 +2617,9 @@ body.toc-compact .toc-mobile-panel.is-open {
   body.one-col .container {
     max-width: 100% !important;
     padding: 0 !important;
+  }
+  .error-page::before,
+  #footer::before {
+    display: none !important;
   }
 }

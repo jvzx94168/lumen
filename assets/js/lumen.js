@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.1 - Clean, Warm & Minimalist Vanilla JS Engine
+   Lumen v1.0.2 - Clean, Warm & Minimalist Vanilla JS Engine
    Theme Toggle / Fixed Header / Reading Progress / Mobile Drawer
    Search Auto-Collapse / Pinned Code Toolbar + Copy / Table Wrap
    Floating & Compact TOC / Back to Top / Optional Music / Pjax & Ajax
@@ -59,6 +59,7 @@
   /* 1. Theme Toggle (with older Safari matchMedia fallback) */
   function initThemeToggle() {
     var btn = document.getElementById("theme-toggle");
+    var activeThemeSeq = 0;
     if (!btn) return;
 
     var ICON_SUN =
@@ -80,8 +81,7 @@
       btn.title = label;
     }
 
-    btn.addEventListener("click", function () {
-      var next = getEffectiveTheme() === "dark" ? "light" : "dark";
+    function applyTheme(next) {
       root.setAttribute("data-theme", next);
       try {
         if (next === getDefaultTheme()) {
@@ -91,6 +91,66 @@
         }
       } catch (e) {}
       syncButton();
+    }
+
+    btn.addEventListener("click", function () {
+      var next = getEffectiveTheme() === "dark" ? "light" : "dark";
+      var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (typeof document.startViewTransition !== "function" || reduceMotion || typeof root.animate !== "function") {
+        applyTheme(next);
+        return;
+      }
+
+      var rect = btn.getBoundingClientRect();
+      var x = rect.left + rect.width / 2;
+      var y = rect.top + rect.height / 2;
+      var dx = Math.max(x, window.innerWidth - x);
+      var dy = Math.max(y, window.innerHeight - y);
+      var endRadius = Math.sqrt(dx * dx + dy * dy);
+
+      var mySeq = ++activeThemeSeq;
+      root.classList.add("is-theme-switching");
+      var transition;
+      try {
+        transition = document.startViewTransition(function () {
+          applyTheme(next);
+        });
+      } catch (err) {
+        root.classList.remove("is-theme-switching");
+        applyTheme(next);
+        return;
+      }
+
+      if (transition && transition.ready && typeof transition.ready.then === "function") {
+        transition.ready.then(function () {
+          try {
+            root.animate(
+              {
+                clipPath: [
+                  "circle(0px at " + x + "px " + y + "px)",
+                  "circle(" + endRadius + "px at " + x + "px " + y + "px)"
+                ]
+              },
+              {
+                duration: 420,
+                easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                pseudoElement: "::view-transition-new(root)"
+              }
+            );
+          } catch (animErr) {}
+        }).catch(function () {});
+      }
+
+      function clearSwitching() {
+        if (mySeq === activeThemeSeq) {
+          root.classList.remove("is-theme-switching");
+        }
+      }
+      if (transition && transition.finished && typeof transition.finished.then === "function") {
+        transition.finished.then(clearSwitching).catch(clearSwitching);
+      } else {
+        setTimeout(clearSwitching, 460);
+      }
     });
 
     function onSystemThemeChange() {
@@ -948,7 +1008,7 @@
 
     if (window.console && window.console.log) {
       window.console.log(
-        "%c Lumen v1.0.1 %c 清爽而有温度 ",
+        "%c Lumen v1.0.2 %c 清爽而有温度 ",
         "color:#fff;background:#356bd8;padding:3px 6px;border-radius:3px 0 0 3px;font-weight:600",
         "color:#e2e8f0;background:#171d29;padding:3px 6px;border-radius:0 3px 3px 0"
       );
