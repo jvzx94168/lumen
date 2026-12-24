@@ -2,6 +2,20 @@
 
 本文档记录 **Lumen** 主题的版本变更，格式参考 Keep a Changelog。
 
+## [1.0.7] - 2026-12-24
+
+实用功能与时效补齐版本，无新增表单项，保持原有配置默认行为不变，可直接覆盖 `v1.0.6`。
+
+### 新增 (Added)
+- **侧边栏热门文章支持按阅读量排序**：`sidebarBlock` 中的 `ShowHotPosts` 调整为「热门文章」，紧跟新增缩进子项 `SortHotByViews`（「↪ 热门文章改为按阅读量排序」）；未勾选时维持原按评论数排序，勾选后按 `views DESC, created DESC` 排序，查询前自动校验 `views` 列并在不可用时安全回退至 `commentsNum`。
+- **文章页「更新于」时效提示**：非加密文章的修改时间晚于发布时间超过 24 小时时，在 `.post-meta` 发布日期旁自动输出 `更新于 YYYY-MM-DD`（按站点 `timezone` 偏移换算日期，`datetime` 使用标准 UTC ISO 8601）。
+
+### 修复 (Fixed)
+- **恢复 RSS 2.0 / Atom 自动发现标签**：从 `header.php` 的 `$this->header()` 过滤参数中移除 `rss2` 与 `atom`，便于 RSS 阅读器直接通过站点首页地址识别订阅源。
+
+### 优化 (Changed)
+- 提升 `LUMEN_VERSION`、`index.php`、`lumen.css` 与 `lumen.js` 版本标识至 `1.0.7`，并同步更新 `README.md` 说明。
+
 ## [1.0.6] - 2026-12-24
 
 写作表达增强版本，**零后台配置变更**，可直接覆盖 `v1.0.5`。

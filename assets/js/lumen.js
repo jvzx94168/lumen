@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.6 - Clean, Warm & Minimalist Vanilla JS Engine
+   Lumen v1.0.7 - Clean, Warm & Minimalist Vanilla JS Engine
    Theme Toggle / Fixed Header / Reading Progress / Mobile Drawer
    Search Auto-Collapse / Pinned Code Toolbar + Copy / Table Wrap
    Floating & Compact TOC / Back to Top / Optional Music / Pjax & Ajax
@@ -1200,7 +1200,7 @@
 
     if (window.console && window.console.log) {
       window.console.log(
-        "%c Lumen v1.0.6 %c 清爽而有温度 ",
+        "%c Lumen v1.0.7 %c 清爽而有温度 ",
         "color:#fff;background:#356bd8;padding:3px 6px;border-radius:3px 0 0 3px;font-weight:600",
         "color:#e2e8f0;background:#171d29;padding:3px 6px;border-radius:0 3px 3px 0"
       );

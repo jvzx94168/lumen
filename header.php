@@ -45,7 +45,7 @@ if ($this->is('index') && $this->options->subTitle) {
 <script>
 (function(){try{var d=<?php echo json_encode((string)$lumenDefaultTheme); ?>,s=localStorage.getItem("lumen-theme"),m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,t=(s==="dark"||s==="light")?s:(d==="dark"||d==="light"?d:(m?"dark":"light"));document.documentElement.setAttribute("data-theme",t)}catch(e){}})();
 </script>
-<?php $this->header('generator=&template=&pingback=&xmlrpc=&wlw=&commentReply=&rss1=&rss2=&antiSpam=&atom='); ?>
+<?php $this->header('generator=&template=&pingback=&xmlrpc=&wlw=&commentReply=&rss1=&antiSpam='); ?>
 <link rel="stylesheet" href="<?php lumen_asset_url('assets/css/lumen.css'); ?>" />
 <?php if ($lumenContentWidth !== 760 || $this->options->CustomCSS): ?>
 <style><?php

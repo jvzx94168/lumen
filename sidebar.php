@@ -11,7 +11,7 @@ $sbDefaults = array('ShowRecentPosts', 'ShowRecentComments', 'ShowCategory', 'Sh
 <section class="widget">
 <h3 class="widget-title">热门文章</h3>
 <ul class="widget-list">
-<?php lumen_sidebar_posts($this->options->postsListSize, 'commentsNum'); ?>
+<?php lumen_sidebar_posts($this->options->postsListSize, lumen_has_flag('sidebarBlock', 'SortHotByViews', $sbDefaults) ? 'views' : 'commentsNum'); ?>
 </ul>
 </section>
 <?php endif; ?>

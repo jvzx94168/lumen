@@ -22,7 +22,7 @@
   - 表格自动包裹 `.table-wrap` 横向滚动容器；正文图片自适应居中，兼容链接/图注包裹并在暗黑模式下轻度降亮护眼（友链小图标保持原色清晰）。
   - 温和的 Markdown 提示块（`> [!NOTE]` / `[!INFO]` / `[!TIP]` / `[!WARNING]`）、404 错误页与页脚顶端的纯 CSS 极淡几何点阵点缀（呼应封面视觉，打印时自动隐藏）、顶部 `2px` 极细阅读进度条、回到顶部按钮、打赏二维码卡片、许可协议卡片与简洁打印样式。
 - **原生 PHP 净化与兼容加固**：
-  - 确定性支持 `<!--more-->` 手动摘要截断与预计阅读时长估算；可按开关直接在 PHP 层隐藏「暂无评论」「评论已关闭」「标签: none」。
+  - 确定性支持 `<!--more-->` 手动摘要截断、预计阅读时长估算与文章更新日期提示（修改晚于发布超过 24 小时显示）；恢复 RSS 2.0 / Atom 自动发现标签；可按开关在 PHP 层隐藏「暂无评论」「评论已关闭」「标签: none」。
   - 响应头发送前统计阅读量（避免 `headers already sent`）并兼容 MySQL / PostgreSQL / SQLite；移除匿名访问写入数据库行为；强化 URL 协议校验与 HTML 压缩正则边界。
 - **保留轻量可选扩展**：内置归档、友链、轻语三套页面模板，以及按需开启的 Highlight.js、Pjax、Ajax 翻页与背景音乐。
 
@@ -119,7 +119,7 @@ lumen/
 | 分类 | 配置项（键名） | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | 导航与搜索 | `Navset` / `CategoryText` / `PageText` | 显示并合并分类、显示页面与搜索 | 下拉名留空默认「分类」/「其他」 |
-| 双栏侧边栏 | `SidebarFixed` / `sidebarBlock` | 吸顶关闭；默认除热门与忽略作者外全开 | 仅双栏模式有效（`> 960px`） |
+| 双栏侧边栏 | `SidebarFixed` / `sidebarBlock` | 吸顶关闭；默认除热门（可选按阅读量排序）与忽略作者外全开 | 仅双栏模式有效（`> 960px`） |
 | 友链与轻语 | `InsideLinksIcon` / `IndexLinksSort` / `InsideLinksSort` / `ShowLinks` / `ShowWhisper` | 图标开启，其余按需勾选 | 友链模板字段名 `links`，格式 `名称,URL,简介,图标URL,分类` |
 | 增强与加速 | `Highlight` / `PjaxOption` / `AjaxLoad` / `cjCDN` / `GravatarUrl` / `cjcdnAddress` / `AttUrlReplace` / `compressHtml` | 外部组件默认关闭 | 仅开启对应功能时加载 CDN 依赖 |
 | 背景音乐与页脚 | `MusicSet` / `MusicUrl` / `MusicVol` / `ICPbeian` / `footerText` | 音乐关闭，默认不加载音频 | `footerText` 显示于版权下方 |

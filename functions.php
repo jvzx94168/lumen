@@ -1,7 +1,7 @@
 <?php
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-define('LUMEN_VERSION', '1.0.6');
+define('LUMEN_VERSION', '1.0.7');
 
 $lumenGravatar = Helper::options()->GravatarUrl;
 if (!defined('__TYPECHO_GRAVATAR_PREFIX__') && !empty($lumenGravatar)) {
@@ -297,7 +297,8 @@ function themeConfig($form) {
     $sidebarBlock = new Typecho_Widget_Helper_Form_Element_Checkbox(
         'sidebarBlock',
         array(
-            'ShowHotPosts'       => _t('热门文章（按评论数排序）'),
+            'ShowHotPosts'       => _t('热门文章'),
+            'SortHotByViews'     => _t('↪ 热门文章改为按阅读量排序'),
             'ShowRecentPosts'    => _t('最新文章'),
             'ShowRecentComments' => _t('最近回复'),
             'IgnoreAuthor'       => _t('↪ 不显示作者回复'),
@@ -785,11 +786,19 @@ function lumen_comment_at($coid) {
 function lumen_sidebar_posts($limit = 10, $order = 'created') {
     $db = Typecho_Db::get();
     $options = Helper::options();
+    $order = ($order === 'views' || $order === 'commentsNum') ? $order : 'created';
+    if ($order === 'views' && !lumen_ensure_views_column($db)) {
+        $order = 'commentsNum';
+    }
+    $select = $db->select()->from('table.contents')
+        ->where('type = ? AND status = ? AND created < ?', 'post', 'publish', $options->time)
+        ->order($order, Typecho_Db::SORT_DESC);
+    if ($order !== 'created') {
+        $select->order('created', Typecho_Db::SORT_DESC);
+    }
+    $select->limit(max(1, (int)$limit));
     $posts = $db->fetchAll(
-        $db->select()->from('table.contents')
-            ->where('type = ? AND status = ? AND created < ?', 'post', 'publish', $options->time)
-            ->order($order, Typecho_Db::SORT_DESC)
-            ->limit(max(1, (int)$limit)),
+        $select,
         array(Typecho_Widget::widget('Widget_Abstract_Contents'), 'filter')
     );
     if ($posts) {
