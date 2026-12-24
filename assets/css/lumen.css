@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.0 - Clean, Warm & Minimalist Typecho Reading Theme
+   Lumen v1.0.1 - Clean, Warm & Minimalist Typecho Reading Theme
    Single/Dual-Column Layout / Fixed Glass Header / Light & Dark Modes
    Floating & Compact TOC / Pinned Code Toolbar / Responsive Mobile Drawer
    ========================================================================== */
@@ -1885,6 +1885,7 @@ body.head-fixed #header {
 }
 
 .tool-btn.toc-mobile-btn,
+.tool-btn.toc-mobile-btn[hidden],
 .toc-mobile-btn,
 .toc-mobile-panel {
   display: none;
@@ -2104,7 +2105,7 @@ body.head-fixed #header {
   font-weight: 500;
 }
 
-body.toc-compact .tool-btn.toc-mobile-btn.is-ready {
+body.toc-compact .tool-btn.toc-mobile-btn.is-ready:not([hidden]) {
   display: inline-flex;
 }
 
@@ -2113,7 +2114,7 @@ body.toc-compact .toc-mobile-panel.is-open {
 }
 
 @media (max-width: 1239px) {
-  .tool-btn.toc-mobile-btn.is-ready {
+  .tool-btn.toc-mobile-btn.is-ready:not([hidden]) {
     display: inline-flex;
   }
 

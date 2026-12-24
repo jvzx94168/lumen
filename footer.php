@@ -29,7 +29,7 @@ $lumenCdn = lumen_option('cjCDN', 'jd');
 <?php if ($lumenShowTop || $lumenShowMusic || $lumenCatalogMode !== '0'): ?>
 <div class="corner-tools">
 <?php if ($lumenCatalogMode !== '0'): ?>
-<button type="button" id="toc-mobile-btn" class="tool-btn toc-mobile-btn" aria-label="文章目录" aria-expanded="false" title="文章目录">
+<button type="button" id="toc-mobile-btn" class="tool-btn toc-mobile-btn" aria-label="文章目录" aria-expanded="false" title="文章目录" hidden>
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
 </button>
 <?php endif; ?>

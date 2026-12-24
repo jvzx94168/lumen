@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.0 - Clean, Warm & Minimalist Vanilla JS Engine
+   Lumen v1.0.1 - Clean, Warm & Minimalist Vanilla JS Engine
    Theme Toggle / Fixed Header / Reading Progress / Mobile Drawer
    Search Auto-Collapse / Pinned Code Toolbar + Copy / Table Wrap
    Floating & Compact TOC / Back to Top / Optional Music / Pjax & Ajax
@@ -488,7 +488,6 @@
     mobilePanel.appendChild(mList);
 
     var mobileBtn = document.getElementById("toc-mobile-btn");
-    if (mobileBtn) mobileBtn.classList.add("is-ready");
 
     var desktopLinks = [];
     var mobileLinks = [];
@@ -524,11 +523,13 @@
 
       var linkTop = activeLink.offsetTop;
       var linkBottom = linkTop + activeLink.offsetHeight;
-      if (linkTop < list.scrollTop || linkBottom > list.scrollTop + list.clientHeight) {
-        list.scrollTo({
-          top: Math.max(0, linkTop - list.clientHeight / 3),
-          behavior: "smooth"
-        });
+      if (list.clientHeight > 0 && (linkTop < list.scrollTop || linkBottom > list.scrollTop + list.clientHeight)) {
+        var targetTop = Math.max(0, linkTop - list.clientHeight / 3);
+        if (typeof list.scrollTo === "function") {
+          list.scrollTo({ top: targetTop, behavior: "smooth" });
+        } else {
+          list.scrollTop = targetTop;
+        }
       }
     }
 
@@ -592,7 +593,12 @@
       }
     }
 
-    if (mobileBtn) mobileBtn.addEventListener("click", toggleMobilePanel);
+    if (mobileBtn) {
+      mobileBtn.addEventListener("click", toggleMobilePanel);
+      mobileBtn.hidden = false;
+      mobileBtn.removeAttribute("hidden");
+      mobileBtn.classList.add("is-ready");
+    }
     document.addEventListener("click", onDocClick);
     document.addEventListener("keydown", onKeyDown);
     window.addEventListener("resize", syncTocLayout);
@@ -624,6 +630,8 @@
       document.body.classList.remove("toc-compact");
       if (mobileBtn) {
         mobileBtn.classList.remove("is-ready");
+        mobileBtn.hidden = true;
+        mobileBtn.setAttribute("hidden", "");
         mobileBtn.removeEventListener("click", toggleMobilePanel);
         mobileBtn.setAttribute("aria-expanded", "false");
       }
@@ -940,7 +948,7 @@
 
     if (window.console && window.console.log) {
       window.console.log(
-        "%c Lumen v1.0.0 %c 清爽而有温度 ",
+        "%c Lumen v1.0.1 %c 清爽而有温度 ",
         "color:#fff;background:#356bd8;padding:3px 6px;border-radius:3px 0 0 3px;font-weight:600",
         "color:#e2e8f0;background:#171d29;padding:3px 6px;border-radius:0 3px 3px 0"
       );

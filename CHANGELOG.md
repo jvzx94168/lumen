@@ -2,6 +2,16 @@
 
 本文档记录 **Lumen** 主题的版本变更，格式参考 Keep a Changelog。
 
+## [1.0.1] - 2026-12-24
+
+### 修复 (Fixed)
+- **后台「设置外观」页截断**：转义 `functions.php` 中 `themeConfig()` 标题与选项内的原始 `<style>` 与 `<!--more-->` 标签为 `&lt;style&gt;` 与 `&lt;!--more--&gt;`，避免被浏览器解析为未闭合样式标签或注释。
+- **右下角目录按钮（`#toc-mobile-btn`）空显示与缓存失效**：
+  - 提高 `lumen.css` 中 `.tool-btn.toc-mobile-btn` 选择器权重，防止被 `.tool-btn { display: inline-flex; }` 覆盖；
+  - 在 `footer.php` 中为 `#toc-mobile-btn` 增加默认 `hidden` 属性，仅在 `lumen.js` 检测到 `>= 2` 个 `h2`/`h3` 标题、生成面板并绑定点击事件后才移除 `hidden` 并添加 `.is-ready`；
+  - 为 `list.scrollTo` 增加 `clientHeight > 0` 与旧浏览器降级保护；
+  - 提升 `LUMEN_VERSION` 至 `1.0.1`，自动刷新浏览器与 CDN 对 `lumen.css` / `lumen.js` 的缓存。
+
 ## [1.0.0] - 2026-12-24
 
 Lumen 首个独立发布版本，基于上游项目 [Initial v2.5.5](https://github.com/jielive/initial)（2023-02-20）完成全面架构重构、静态审计与体验升级。
