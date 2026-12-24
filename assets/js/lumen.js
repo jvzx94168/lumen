@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.7 - Clean, Warm & Minimalist Vanilla JS Engine
+   Lumen v1.0.8 - Clean, Warm & Minimalist Vanilla JS Engine
    Theme Toggle / Fixed Header / Reading Progress / Mobile Drawer
    Search Auto-Collapse / Pinned Code Toolbar + Copy / Table Wrap
    Floating & Compact TOC / Back to Top / Optional Music / Pjax & Ajax
@@ -671,6 +671,119 @@
     });
   }
 
+  /* 8.3 Lightweight Native Image Lightbox */
+  var lightboxState = null;
+
+  function isImageHref(href) {
+    if (!href) return false;
+    return /\.(?:png|jpe?g|gif|webp|avif|svg|bmp)(?:[?#].*)?$/i.test(href);
+  }
+
+  function ensureLightbox() {
+    if (lightboxState) return lightboxState;
+    var overlay = document.createElement("div");
+    overlay.id = "lumen-lightbox";
+    overlay.className = "lumen-lightbox";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", "图片预览");
+
+    var closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "lumen-lightbox-close";
+    closeBtn.setAttribute("aria-label", "关闭预览");
+    closeBtn.innerHTML = "&times;";
+
+    var bigImg = document.createElement("img");
+    bigImg.className = "lumen-lightbox-img";
+    bigImg.alt = "";
+
+    var caption = document.createElement("p");
+    caption.className = "lumen-lightbox-caption";
+
+    overlay.appendChild(closeBtn);
+    overlay.appendChild(bigImg);
+    overlay.appendChild(caption);
+    document.body.appendChild(overlay);
+
+    var state = {
+      overlay: overlay,
+      img: bigImg,
+      caption: caption,
+      closeBtn: closeBtn,
+      lastTrigger: null,
+      close: function () {
+        if (!overlay.classList.contains("is-open")) return;
+        overlay.classList.remove("is-open");
+        document.body.classList.remove("lightbox-open");
+        if (state.lastTrigger && typeof state.lastTrigger.focus === "function" && document.body.contains(state.lastTrigger)) {
+          try {
+            state.lastTrigger.focus();
+          } catch (e) {}
+        }
+        state.lastTrigger = null;
+      },
+      open: function (src, altText, triggerEl) {
+        if (!src) return;
+        state.lastTrigger = triggerEl || null;
+        bigImg.src = src;
+        bigImg.alt = altText || "";
+        caption.textContent = altText || "";
+        overlay.classList.add("is-open");
+        document.body.classList.add("lightbox-open");
+        try {
+          closeBtn.focus();
+        } catch (e) {}
+      }
+    };
+
+    overlay.addEventListener("click", function (e) {
+      if (e.target === caption) return;
+      state.close();
+    });
+    closeBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      state.close();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" || e.keyCode === 27) {
+        state.close();
+      }
+    });
+    window.addEventListener("popstate", state.close);
+
+    lightboxState = state;
+    return state;
+  }
+
+  function enhanceLightbox() {
+    document.querySelectorAll(".post-content img").forEach(function (img) {
+      if (img.getAttribute("data-lb-bound")) return;
+      if (img.hasAttribute("data-link-icon") || img.hasAttribute("data-no-lightbox")) return;
+      if (img.closest && (img.closest(".links") || img.closest(".reward-item"))) return;
+
+      var parentLink = img.closest ? img.closest("a[href]") : null;
+      var targetSrc = "";
+      if (parentLink) {
+        var href = parentLink.getAttribute("href") || "";
+        if (!isImageHref(href)) return;
+        targetSrc = parentLink.href || href;
+      }
+
+      img.setAttribute("data-lb-bound", "1");
+      img.classList.add("is-zoomable");
+
+      var clickTarget = parentLink || img;
+      clickTarget.addEventListener("click", function (e) {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        var src = targetSrc || img.currentSrc || img.getAttribute("src") || "";
+        if (!src) return;
+        e.preventDefault();
+        ensureLightbox().open(src, img.getAttribute("alt") || "", clickTarget);
+      });
+    });
+  }
+
   /* 9. Floating Desktop TOC + Compact TOC Drawer (Auto-adapts to contentWidth) */
   function buildToc() {
     if (tocCleanup) {
@@ -1037,6 +1150,7 @@
     enhanceTables();
     enhanceLinkIcons();
     enhanceCallouts();
+    enhanceLightbox();
     buildToc();
     enhanceHeadingAnchors();
   }
@@ -1136,6 +1250,7 @@
           });
         })
         .on("pjax:send", function () {
+          if (lightboxState) lightboxState.close();
           if (!document.getElementById("pjax-bar")) {
             var bar = document.createElement("div");
             bar.id = "pjax-bar";
@@ -1200,7 +1315,7 @@
 
     if (window.console && window.console.log) {
       window.console.log(
-        "%c Lumen v1.0.7 %c 清爽而有温度 ",
+        "%c Lumen v1.0.8 %c 清爽而有温度 ",
         "color:#fff;background:#356bd8;padding:3px 6px;border-radius:3px 0 0 3px;font-weight:600",
         "color:#e2e8f0;background:#171d29;padding:3px 6px;border-radius:0 3px 3px 0"
       );
