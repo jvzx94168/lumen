@@ -1,0 +1,50 @@
+# Changelog · 更新日志
+
+本文档记录 **Lumen** 主题的版本变更，格式参考 Keep a Changelog。
+
+## [1.0.0] - 2026-12-24
+
+Lumen 首个独立发布版本，基于上游项目 [Initial v2.5.5](https://github.com/jielive/initial)（2023-02-20）完成全面架构重构、静态审计与体验升级。
+
+### 新增 (Added)
+- **独立静态资源架构**：样式与脚本全部迁入 `assets/css/lumen.css` 与 `assets/js/lumen.js`，从根源避免向数据库 `typecho_options` 写入大段 CSS/JS 触发 `Database Query Error`。
+- **设计令牌与 4 套强调色预设**：内置科技蓝（默认）、墨青、靛紫、极简灰，统一联动标题竖条、链接、引用块、目录高亮与按钮颜色。
+- **无闪屏深浅色模式**：`<head>` 内同步初始化 `data-theme`，支持「跟随系统 / 默认浅色 / 默认暗黑」与访客手动切换记忆。
+- **固定毛玻璃顶栏与阅读进度条**：动态同步 `--header-offset`，并在暗黑模式滚动状态下提供极淡微光边线；新增顶部 `2px` 强调色进度条。
+- **精细化头部品牌分工**：拆分「头部可见副标题（`headerSubtitle`）」「首页浏览器标签副标题（`subTitle`）」与站点 SEO 描述。
+- **自适应双形态文章目录（TOC）**：宽屏且右侧留白充足时悬浮右侧；窄屏或用户设置超宽 `contentWidth` 时自动切换为右下角目录按钮与面板，支持 `Escape` 关闭。
+- **固定顶部工具栏的代码块**：用 `.code-block` 包裹 `<pre>`，横向滚动长代码时语言标签与一键复制按钮始终固定在右上角（附非 HTTPS 降级兼容）。
+- **移动端紧凑抽屉**：左对齐下拉抽屉 + 毛玻璃蒙层 + 内联圆角胶囊分类（兼容三级嵌套分类）；搜索框、密码框与评论框统一 `16px` 字号与 `enterkeyhint="search"`，杜绝 iOS 唤起键盘自动缩放。
+- **原生 PHP 净化与打印样式**：确定性支持 `<!--more-->` 手动摘要、预计阅读时长估算、友链图标失败回退（`✦`）、空状态净化开关（隐藏「暂无评论」「评论已关闭」「标签: none」）及精简 `@media print` 打印布局。
+- **全新原创标识与封面**：`800×450` PNG 预览图 `screenshot.png`（深灰圆角几何双短线与蓝点徽章）。
+
+### 变更 (Changed)
+- 全部标识符、常量、函数、CSS/JS 命名空间与 Cookie 键名统一为 `Lumen` / `lumen_*`（如 `LUMEN_VERSION`、`Lumen_Widget_Comments_Recent`、`lumen_views`、`lumen-theme`、`window.LUMEN_CONFIG`）。
+- 外部 CDN 与备案链接升级为 `https://`，仅在显式开启 Highlight.js / Pjax / Ajax 翻页时按需加载。
+- 阅读量 Cookie 上限保留最近 100 篇文章，防止 Cookie 膨胀；`themeInit` 在响应头发出前完成计数并缓存，减少重复查询。
+- 归档、友链、轻语与 404 模板完成现代排版重构；页脚标注维护仓库 [jvzx94168/lumen](https://github.com/jvzx94168/lumen)。
+
+### 修复 (Fixed)
+- **阅读量写 Cookie 隐患**：将 `Typecho_Cookie::set` 从文章正文输出阶段迁至 `themeInit`，并补充 `headers_sent()` 保护及 PostgreSQL / SQLite 建列引号兼容。
+- **友链匿名写库隐患**：移除 `lumen_links()` 在 GET 请求中自动 `INSERT` 数据表的逻辑，避免并发重复行或只读库报错，并强化 URL 协议校验。
+- **摘要 `<!--more-->` 确定性截取**：改为基于 `content` 按 `<!--more-->` 分割并调用 `fixHtml` 补全闭合标签，同时应用 `AttUrlReplace`。
+- **HTML 压缩正则缺陷**：改用非贪婪注释匹配与 `\b` 边界标签跳过（保护 `pre`/`textarea`/`script`/`style`/条件注释），改用独立输出缓冲标志避免干扰 Typecho 核心缓冲。
+- **Pjax 与 Ajax 交互缺陷**：拦截 `e.isDefaultPrevented()` 防止空搜索回车触发空请求；改用 `DOMParser` 解析翻页 HTML；修复从文章页 Pjax 返回首页后 `ajaxload.auto` 失效、高亮重复执行、`aria-expanded` 与导航高亮未同步及退出/后台链接被拦截的问题。
+- **背景音乐队列缺陷**：修复 `canplay` 重复入队与全部失效时无限循环报错的问题。
+- **轻语模板与评论边界**：修复编辑者在轻语页点击回复再取消时丢失表单 `action` 的问题；修复嵌套轻语回复 `flex-wrap` 导致正文换行错位的问题；补充 `TypechoComment` 空元素保护与待审核提示暗黑配色。
+- **CSS 细节修复**：修复桌面三级下拉菜单悬停缝隙、移动端打赏二维码左侧裁切、暗黑模式下友链小图标被降亮、`post-near` 长标题撑爆网格及 `GravatarUrl` 键名类型问题；补充旧版 Safari `matchMedia.addListener` 与 `inset` 降级。
+
+### 移除 (Removed)
+- 移除已不稳定的 `Staticfile` 公共资源源与失效风险较高的七牛 Gravatar 源。
+- 移除原版加密文章对 `#token` 隐藏域与 jQuery 抖动脚本的强耦合，改用标准表单提交。
+- 移除服务器端 `createCatalog` / `getCatalog` 内联锚点脚本。
+
+### 升级与迁移提醒
+- 从旧版 Initial 或后台注入补丁方案迁移时，请在后台清空「自定义样式」与「底部自定义内容」中原有的大段 CSS/JS，仅保留统计代码等极简片段。
+
+---
+
+## 上游基线 (Upstream Baseline)
+
+- **Initial v2.5.5**（2023-02-20）及更早版本历史（2018-09-04 起），作者：**JIElive**。
+- 上游仓库：[https://github.com/jielive/initial](https://github.com/jielive/initial)（原发布站：[https://www.offodd.com/](https://www.offodd.com/)）。
