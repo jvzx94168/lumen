@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.2 - Clean, Warm & Minimalist Vanilla JS Engine
+   Lumen v1.0.3 - Clean, Warm & Minimalist Vanilla JS Engine
    Theme Toggle / Fixed Header / Reading Progress / Mobile Drawer
    Search Auto-Collapse / Pinned Code Toolbar + Copy / Table Wrap
    Floating & Compact TOC / Back to Top / Optional Music / Pjax & Ajax
@@ -106,7 +106,7 @@
       var y = rect.top + rect.height / 2;
       var dx = Math.max(x, window.innerWidth - x);
       var dy = Math.max(y, window.innerHeight - y);
-      var endRadius = Math.sqrt(dx * dx + dy * dy);
+      var endRadius = Math.sqrt(dx * dx + dy * dy) + 2;
 
       var mySeq = ++activeThemeSeq;
       root.classList.add("is-theme-switching");
@@ -132,8 +132,9 @@
                 ]
               },
               {
-                duration: 420,
-                easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                duration: 680,
+                easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+                fill: "forwards",
                 pseudoElement: "::view-transition-new(root)"
               }
             );
@@ -149,7 +150,7 @@
       if (transition && transition.finished && typeof transition.finished.then === "function") {
         transition.finished.then(clearSwitching).catch(clearSwitching);
       } else {
-        setTimeout(clearSwitching, 460);
+        setTimeout(clearSwitching, 760);
       }
     });
 
@@ -1008,7 +1009,7 @@
 
     if (window.console && window.console.log) {
       window.console.log(
-        "%c Lumen v1.0.2 %c 清爽而有温度 ",
+        "%c Lumen v1.0.3 %c 清爽而有温度 ",
         "color:#fff;background:#356bd8;padding:3px 6px;border-radius:3px 0 0 3px;font-weight:600",
         "color:#e2e8f0;background:#171d29;padding:3px 6px;border-radius:0 3px 3px 0"
       );

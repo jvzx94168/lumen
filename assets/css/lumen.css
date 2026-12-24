@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.2 - Clean, Warm & Minimalist Typecho Reading Theme
+   Lumen v1.0.3 - Clean, Warm & Minimalist Typecho Reading Theme
    Single/Dual-Column Layout / Fixed Glass Header / Light & Dark Modes
    Floating & Compact TOC / Pinned Code Toolbar / Responsive Mobile Drawer
    ========================================================================== */
@@ -220,7 +220,7 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color 0.25s ease, color 0.25s ease;
+  transition: background-color 0.45s cubic-bezier(0.4, 0, 0.2, 1), color 0.45s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 body.head-fixed {

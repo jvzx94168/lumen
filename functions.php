@@ -1,7 +1,7 @@
 <?php
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-define('LUMEN_VERSION', '1.0.2');
+define('LUMEN_VERSION', '1.0.3');
 
 $lumenGravatar = Helper::options()->GravatarUrl;
 if (!defined('__TYPECHO_GRAVATAR_PREFIX__') && !empty($lumenGravatar)) {

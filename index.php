@@ -5,8 +5,8 @@
  *
  * @package Lumen
  * @author JvZX
- * @version 1.0.2
- * @link https://github.com/jvzx94168/lumen
+ * @version 1.0.3
+ * @link https://jvzx.de
  */
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 $this->need('header.php');

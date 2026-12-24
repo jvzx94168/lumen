@@ -2,6 +2,15 @@
 
 本文档记录 **Lumen** 主题的版本变更，格式参考 Keep a Changelog。
 
+## [1.0.3] - 2026-12-24
+
+轻量体验优化版本，**零后台配置变更**，可直接覆盖 `v1.0.2`。
+
+### 优化 (Changed)
+- **放缓并柔化明暗切换过渡**：将 View Transitions 圆形扩散动画从 `420ms`（急促起手 `cubic-bezier(0.22, 1, 0.36, 1)`）调整为 `680ms` 平滑缓动（`cubic-bezier(0.4, 0, 0.2, 1)`），补充 `fill: "forwards"` 与 `2px` 半径余量防止收尾闪烁或边角裁切，回退清理延时同步调至 `760ms`；不支持 View Transitions 的浏览器 `body` 配色过渡同步放缓至 `0.45s`。
+- **更新主题后台作者链接**：将 `index.php` 头部 `@link` 调整为 `https://jvzx.de`（同步更新 `README.md` 作者链接，页脚主题链接继续指向 GitHub 仓库）。
+- 提升 `LUMEN_VERSION`、`index.php`、`lumen.css` 与 `lumen.js` 至 `1.0.3`，自动刷新静态资源缓存。
+
 ## [1.0.2] - 2026-12-24
 
 轻量视觉打磨版本，**零后台配置变更**，可直接覆盖 `v1.0.1`。
