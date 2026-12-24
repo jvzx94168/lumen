@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.3 - Clean, Warm & Minimalist Typecho Reading Theme
+   Lumen v1.0.4 - Clean, Warm & Minimalist Typecho Reading Theme
    Single/Dual-Column Layout / Fixed Glass Header / Light & Dark Modes
    Floating & Compact TOC / Pinned Code Toolbar / Responsive Mobile Drawer
    ========================================================================== */
@@ -897,6 +897,50 @@ body.head-fixed #header {
 .post-content h3,
 .post-content h4 {
   scroll-margin-top: calc(var(--header-offset, 72px) + 18px);
+}
+
+.post-content a.heading-anchor {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+  padding: 0 5px;
+  border-bottom: none;
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.76em;
+  font-weight: 400;
+  line-height: 1.4;
+  vertical-align: baseline;
+  opacity: 0;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+}
+
+.post-content h2:hover a.heading-anchor,
+.post-content h3:hover a.heading-anchor,
+.post-content a.heading-anchor:focus,
+.post-content a.heading-anchor.is-copied {
+  opacity: 0.85;
+}
+
+.post-content a.heading-anchor:hover {
+  opacity: 1;
+  color: var(--accent);
+  background-color: var(--accent-soft);
+  border-bottom: none;
+}
+
+.post-content a.heading-anchor.is-copied {
+  color: #15803d;
+  background-color: rgba(21, 128, 61, 0.10);
+}
+
+:root[data-theme="dark"] .post-content a.heading-anchor.is-copied {
+  color: #86efac;
+  background-color: rgba(134, 239, 172, 0.12);
 }
 
 .post-content h2 {
@@ -2000,6 +2044,7 @@ body.head-fixed #header {
   }
 
   .post-toc-list {
+    position: relative;
     list-style: none;
     margin: 0;
     padding: 0;
@@ -2008,6 +2053,26 @@ body.head-fixed #header {
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
+  }
+
+  .post-toc-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 2px;
+    height: 18px;
+    border-radius: 999px;
+    background-color: var(--accent);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 2;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      height 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.18s ease;
+  }
+
+  :root[data-theme="dark"] .post-toc-indicator {
+    box-shadow: 0 0 8px var(--accent-glow);
   }
 
   .post-toc-list::-webkit-scrollbar {
@@ -2041,12 +2106,20 @@ body.head-fixed #header {
     color: var(--text-primary);
   }
 
+  .post-toc-list.has-indicator .post-toc-link {
+    margin-left: 0;
+  }
+
   .post-toc-link.is-active {
     color: var(--accent);
     border-left-color: var(--accent);
     background-color: var(--accent-soft);
     border-radius: 0 6px 6px 0;
     font-weight: 500;
+  }
+
+  .post-toc-list.has-indicator .post-toc-link.is-active {
+    border-left-color: transparent;
   }
 
   :root[data-theme="dark"] .post-toc-link.is-active {
@@ -2523,6 +2596,10 @@ body.toc-compact .toc-mobile-panel.is-open {
     padding: 38px 14px 14px;
   }
 
+  .post-content a.heading-anchor {
+    display: none;
+  }
+
   .post-content pre.has-code-tools {
     padding-top: 38px;
   }
@@ -2603,6 +2680,7 @@ body.toc-compact .toc-mobile-panel.is-open {
   .post-toc,
   .toc-mobile-panel,
   .code-toolbar,
+  .heading-anchor,
   .respond,
   .post-near {
     display: none !important;

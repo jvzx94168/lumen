@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.3 - Clean, Warm & Minimalist Vanilla JS Engine
+   Lumen v1.0.4 - Clean, Warm & Minimalist Vanilla JS Engine
    Theme Toggle / Fixed Header / Reading Progress / Mobile Drawer
    Search Auto-Collapse / Pinned Code Toolbar + Copy / Table Wrap
    Floating & Compact TOC / Back to Top / Optional Music / Pjax & Ajax
@@ -496,6 +496,76 @@
     });
   }
 
+  /* Helper: ensure heading has a unique non-empty anchor ID */
+  function ensureHeadingId(heading, index) {
+    if (heading.id) return heading.id;
+    var base = "toc-" + (index + 1);
+    var candidate = base;
+    var suffix = 2;
+    while (document.getElementById(candidate)) {
+      candidate = base + "-" + suffix;
+      suffix++;
+    }
+    heading.id = candidate;
+    return candidate;
+  }
+
+  /* Helper: read clean heading text excluding injected .heading-anchor */
+  function getCleanHeadingText(heading) {
+    var parts = [];
+    for (var i = 0; i < heading.childNodes.length; i++) {
+      var node = heading.childNodes[i];
+      if (node.nodeType === 1 && node.classList && node.classList.contains("heading-anchor")) {
+        continue;
+      }
+      parts.push(node.textContent || "");
+    }
+    return parts.join("").trim();
+  }
+
+  /* 8.1 Hover # Anchor Copy on Single Post Headings */
+  function enhanceHeadingAnchors() {
+    var main = document.getElementById("main");
+    var posts = main ? main.querySelectorAll(".post") : [];
+    if (posts.length !== 1 || (main && main.querySelector(".post .more"))) return;
+
+    var content = main.querySelector(".post-content");
+    if (!content) return;
+
+    content.querySelectorAll("h2, h3").forEach(function (heading, index) {
+      if (heading.querySelector(".heading-anchor")) return;
+      var id = ensureHeadingId(heading, index);
+      var anchor = document.createElement("a");
+      anchor.className = "heading-anchor";
+      anchor.href = "#" + id;
+      anchor.textContent = "#";
+      anchor.setAttribute("aria-label", "复制小节链接");
+      anchor.title = "复制小节链接";
+      var timer = null;
+      anchor.addEventListener("click", function (e) {
+        e.preventDefault();
+        var fullUrl = window.location.href.split("#")[0] + "#" + id;
+        if (history.replaceState) {
+          history.replaceState(null, "", "#" + id);
+        }
+        heading.scrollIntoView({ behavior: "smooth", block: "start" });
+        if (timer) clearTimeout(timer);
+        copyText(fullUrl).then(
+          function () {
+            anchor.classList.add("is-copied");
+            anchor.textContent = "✓";
+            timer = setTimeout(function () {
+              anchor.classList.remove("is-copied");
+              anchor.textContent = "#";
+            }, 1400);
+          },
+          function () {}
+        );
+      });
+      heading.appendChild(anchor);
+    });
+  }
+
   /* 9. Floating Desktop TOC + Compact TOC Drawer (Auto-adapts to contentWidth) */
   function buildToc() {
     if (tocCleanup) {
@@ -535,7 +605,12 @@
     aside.appendChild(title);
 
     var list = document.createElement("ul");
-    list.className = "post-toc-list";
+    list.className = "post-toc-list has-indicator";
+
+    var indicator = document.createElement("li");
+    indicator.className = "post-toc-indicator";
+    indicator.setAttribute("aria-hidden", "true");
+    list.appendChild(indicator);
 
     var mobilePanel = document.createElement("div");
     mobilePanel.className = "toc-mobile-panel";
@@ -563,7 +638,17 @@
       document.body.classList.toggle("toc-compact", useCompact);
       if (!useCompact) {
         closeMobilePanel();
+        if (currentIndex >= 0 && desktopLinks[currentIndex]) {
+          syncIndicator(desktopLinks[currentIndex]);
+        }
       }
+    }
+
+    function syncIndicator(activeLink) {
+      if (!indicator || !activeLink || activeLink.offsetHeight <= 0) return;
+      indicator.style.opacity = "1";
+      indicator.style.height = Math.max(16, activeLink.offsetHeight - 8) + "px";
+      indicator.style.transform = "translateY(" + (activeLink.offsetTop + 4) + "px)";
     }
 
     function closeMobilePanel() {
@@ -581,6 +666,7 @@
       var activeLink = desktopLinks[index];
       activeLink.classList.add("is-active");
       if (mobileLinks[index]) mobileLinks[index].classList.add("is-active");
+      syncIndicator(activeLink);
 
       var linkTop = activeLink.offsetTop;
       var linkBottom = linkTop + activeLink.offsetHeight;
@@ -595,12 +681,10 @@
     }
 
     headings.forEach(function (heading, index) {
-      if (!heading.id) {
-        heading.id = "toc-" + (index + 1);
-      }
+      ensureHeadingId(heading, index);
       var level = parseInt(heading.tagName.slice(1), 10);
       var itemClass = "post-toc-item" + (level > minLevel ? " is-sub" : "");
-      var text = heading.textContent.trim();
+      var text = getCleanHeadingText(heading);
 
       function makeLink(closeOnClick) {
         var li = document.createElement("li");
@@ -848,6 +932,7 @@
     enhanceTables();
     enhanceLinkIcons();
     buildToc();
+    enhanceHeadingAnchors();
   }
 
   /* 14. Optional Pjax & Ajax Pagination (Only When jQuery Enabled) */
@@ -1009,7 +1094,7 @@
 
     if (window.console && window.console.log) {
       window.console.log(
-        "%c Lumen v1.0.3 %c 清爽而有温度 ",
+        "%c Lumen v1.0.4 %c 清爽而有温度 ",
         "color:#fff;background:#356bd8;padding:3px 6px;border-radius:3px 0 0 3px;font-weight:600",
         "color:#e2e8f0;background:#171d29;padding:3px 6px;border-radius:0 3px 3px 0"
       );
