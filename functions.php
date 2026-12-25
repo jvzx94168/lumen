@@ -1,7 +1,7 @@
 <?php
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-define('LUMEN_VERSION', '1.0.8');
+define('LUMEN_VERSION', '1.0.9');
 
 $lumenGravatar = Helper::options()->GravatarUrl;
 if (!defined('__TYPECHO_GRAVATAR_PREFIX__') && !empty($lumenGravatar)) {
@@ -543,10 +543,11 @@ function themeInit($archive) {
     }
     if ($archive->is('single')) {
         lumen_track_post_views($archive);
-        $archive->content = lumen_href_open($archive->content);
         if ($options->AttUrlReplace) {
             $archive->content = lumen_url_replace($archive->content);
         }
+        $archive->content = lumen_auto_link($archive->content);
+        $archive->content = lumen_href_open($archive->content);
     }
 }
 
@@ -561,6 +562,111 @@ function lumen_asset_url($path) {
     } else {
         $options->themeUrl(ltrim((string)$path, '/') . $ver);
     }
+}
+
+/**
+ * 自动将正文纯文本中的裸 URL 与未解析的 [https://...](https://...) 转为超链接（跳过代码、标签属性与已有链接）
+ */
+function lumen_auto_link($html) {
+    if (!is_string($html) || $html === '') {
+        return '';
+    }
+    if (stripos($html, 'http://') === false && stripos($html, 'https://') === false) {
+        return $html;
+    }
+    $parts = preg_split(
+        '/(<pre\b[^>]*>.*?<\/pre>|<code\b[^>]*>.*?<\/code>|<a\b[^>]*>.*?<\/a>|<script\b[^>]*>.*?<\/script>|<style\b[^>]*>.*?<\/style>|<textarea\b[^>]*>.*?<\/textarea>)/is',
+        $html,
+        -1,
+        PREG_SPLIT_DELIM_CAPTURE
+    );
+    if (!is_array($parts)) {
+        return $html;
+    }
+    foreach ($parts as &$part) {
+        if ($part === '' || preg_match('/^<(?:pre|code|a|script|style|textarea)\b/i', $part)) {
+            continue;
+        }
+        $tokens = preg_split('/(<[^>]+>)/s', $part, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if (!is_array($tokens)) {
+            continue;
+        }
+        foreach ($tokens as &$tok) {
+            if ($tok === '' || $tok[0] === '<') {
+                continue;
+            }
+            if (stripos($tok, 'http://') === false && stripos($tok, 'https://') === false) {
+                continue;
+            }
+            $tok = (string)preg_replace_callback(
+                '/\[(https?:\/\/[^\s\]<>"\'`]+)\]\((https?:\/\/[^\s\)<>"\'`]+)\)/i',
+                function ($m) {
+                    $rawUrl = html_entity_decode($m[2], ENT_QUOTES, 'UTF-8');
+                    $cleanUrl = lumen_safe_url($rawUrl);
+                    if ($cleanUrl === '' || preg_match('/[\s<>"\'`]/', $cleanUrl)) {
+                        return $m[0];
+                    }
+                    $label = htmlspecialchars(html_entity_decode($m[1], ENT_QUOTES, 'UTF-8'), ENT_QUOTES, 'UTF-8');
+                    return '<a href="' . htmlspecialchars($cleanUrl, ENT_QUOTES, 'UTF-8') . '">' . $label . '</a>';
+                },
+                $tok
+            );
+            $subTokens = preg_split('/(<a\b[^>]*>.*?<\/a>)/is', $tok, -1, PREG_SPLIT_DELIM_CAPTURE);
+            if (!is_array($subTokens)) {
+                continue;
+            }
+            foreach ($subTokens as &$st) {
+                if ($st === '' || preg_match('/^<a\b/i', $st)) {
+                    continue;
+                }
+                if (stripos($st, 'http://') === false && stripos($st, 'https://') === false) {
+                    continue;
+                }
+                $st = (string)preg_replace_callback(
+                    '/(?<![A-Za-z0-9_])(https?:\/\/[^\s<>"\'`\x{00a0}\x{2000}-\x{206f}\x{3000}-\x{303f}\x{4e00}-\x{9fff}\x{ff00}-\x{ffef}]+)/iu',
+                    function ($m) {
+                        $url = $m[1];
+                        $trail = '';
+                        while ($url !== '') {
+                            $last = substr($url, -1);
+                            if (strpos('.,;:!?)]}', $last) !== false) {
+                                if ($last === ';' && preg_match('/&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);$/i', $url)) {
+                                    break;
+                                }
+                                if ($last === ')' && substr_count($url, '(') >= substr_count($url, ')')) {
+                                    break;
+                                }
+                                if ($last === ']' && substr_count($url, '[') >= substr_count($url, ']')) {
+                                    break;
+                                }
+                                $trail = $last . $trail;
+                                $url = substr($url, 0, -1);
+                                continue;
+                            }
+                            break;
+                        }
+                        if ($url === '' || !preg_match('/^https?:\/\/[^\/\s]+/i', $url)) {
+                            return $m[0];
+                        }
+                        $decoded = html_entity_decode($url, ENT_QUOTES, 'UTF-8');
+                        $clean = lumen_safe_url($decoded);
+                        if ($clean === '' || preg_match('/[\s<>"\'`]/', $clean)) {
+                            return $m[0];
+                        }
+                        $safe = htmlspecialchars($clean, ENT_QUOTES, 'UTF-8');
+                        return '<a href="' . $safe . '">' . $safe . '</a>' . $trail;
+                    },
+                    $st
+                );
+            }
+            unset($st);
+            $tok = implode('', $subTokens);
+        }
+        unset($tok);
+        $part = implode('', $tokens);
+    }
+    unset($part);
+    return implode('', $parts);
 }
 
 /**
@@ -651,7 +757,7 @@ function lumen_render_excerpt($archive) {
         if ($options->AttUrlReplace) {
             $html = lumen_url_replace($html);
         }
-        echo lumen_href_open($html);
+        echo lumen_href_open(lumen_auto_link($html));
         return;
     }
 
@@ -670,7 +776,7 @@ function lumen_render_excerpt($archive) {
         if ($options->AttUrlReplace) {
             $summary = lumen_url_replace($summary);
         }
-        echo lumen_href_open($summary);
+        echo lumen_href_open(lumen_auto_link($summary));
         return;
     }
 
@@ -913,10 +1019,11 @@ function lumen_whisper($sidebar = false) {
                 ->limit(1)
         );
         if ($comment && isset($comment[0]['text'])) {
-            $body = lumen_href_open(Markdown::convert((string)$comment[0]['text']));
+            $body = Markdown::convert((string)$comment[0]['text']);
             if ($options->AttUrlReplace) {
                 $body = lumen_url_replace($body);
             }
+            $body = lumen_href_open(lumen_auto_link($body));
             $allowed = '<p><br><strong><a><img><pre><code>' . (string)$options->commentsHTMLTagAllowed;
             $body = strip_tags($body, $allowed);
             if ($sidebar) {

@@ -47,10 +47,11 @@ echo $commentClass;
 </div>
 <div class="comment-content">
 <?php
-$whisperHtml = lumen_href_open(Markdown::convert((string)$comments->text));
+$whisperHtml = Markdown::convert((string)$comments->text);
 if (Helper::options()->AttUrlReplace) {
     $whisperHtml = lumen_url_replace($whisperHtml);
 }
+$whisperHtml = lumen_href_open(lumen_auto_link($whisperHtml));
 echo strip_tags($whisperHtml, '<p><br><strong><a><img><pre><code>' . (string)Helper::options()->commentsHTMLTagAllowed);
 ?>
 </div>

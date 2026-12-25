@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.8 - Clean, Warm & Minimalist Vanilla JS Engine
+   Lumen v1.0.9 - Clean, Warm & Minimalist Vanilla JS Engine
    Theme Toggle / Fixed Header / Reading Progress / Mobile Drawer
    Search Auto-Collapse / Pinned Code Toolbar + Copy / Table Wrap
    Floating & Compact TOC / Back to Top / Optional Music / Pjax & Ajax
@@ -573,31 +573,141 @@
         icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
       }
     };
-    var pattern = /^\s*\[!(NOTE|TIP|INFO|WARNING)\](?:[ \t]*(?:<br\s*\/?>|\r?\n)[ \t]*|[ \t]+|$)/i;
 
-    document.querySelectorAll(".post-content blockquote").forEach(function (bq) {
-      if (bq.classList.contains("is-callout")) return;
-      var firstEl = bq.firstElementChild;
-      if (!firstEl || firstEl.tagName !== "P") return;
-      var match = firstEl.innerHTML.match(pattern);
-      if (!match) return;
+    var markerHead = /^(?:[\s\u00a0\u200b\ufeff]|&nbsp;|&#160;)*(?:\[|&#91;|&#x5b;)!(NOTE|TIP|INFO|WARNING)(?:\]|&#93;|&#x5d;)(?:(?:[ \t\u00a0]|&nbsp;|&#160;)*[:：](?:[ \t\u00a0]|&nbsp;|&#160;)*(?:<br\s*\/?>|\r?\n)?[ \t\u00a0]*|(?:[ \t\u00a0]|&nbsp;|&#160;)*(?:<br\s*\/?>|\r?\n)[ \t\u00a0]*|(?:[ \t\u00a0]|&nbsp;|&#160;)+|$)/i;
+    var markerSplit = /(?:<br\s*\/?>|\r?\n)[ \t\u00a0]*(?=(?:[\s\u00a0\u200b\ufeff]|&nbsp;|&#160;)*(?:\[|&#91;|&#x5b;)!(?:NOTE|TIP|INFO|WARNING)(?:\]|&#93;|&#x5d;)(?:(?:[ \t\u00a0]|&nbsp;|&#160;)*[:：]|(?:[ \t\u00a0]|&nbsp;|&#160;)*(?:<br\s*\/?>|\r?\n)|(?:[ \t\u00a0]|&nbsp;|&#160;)+|$))/i;
 
-      var kind = match[1].toLowerCase();
+    function isBlankHtml(html) {
+      return (html || "").replace(/<br\s*\/?>|&nbsp;|&#160;|[\s\u00a0\u200b\ufeff]/gi, "") === "";
+    }
+
+    function trimEdgeBr(html) {
+      return (html || "")
+        .replace(/^(?:[\s\u00a0\u200b\ufeff]|&nbsp;|&#160;|<br\s*\/?>)+/i, "")
+        .replace(/(?:[\s\u00a0\u200b\ufeff]|&nbsp;|&#160;|<br\s*\/?>)+$/i, "");
+    }
+
+    function splitParagraphByMarkers(pEl) {
+      var html = pEl.innerHTML;
+      var saved = [];
+      var masked = html.replace(/<(code|pre)\b[^>]*>[\s\S]*?<\/\1>/gi, function (seg) {
+        var token = "@@LC" + saved.length + "@@";
+        saved.push(seg);
+        return token;
+      });
+      var pieces = masked.split(markerSplit);
+      if (pieces.length <= 1) return [pEl];
+
+      var out = [];
+      for (var i = 0; i < pieces.length; i++) {
+        var restored = pieces[i].replace(/@@LC(\d+)@@/g, function (_, idx) {
+          return saved[parseInt(idx, 10)] || "";
+        });
+        restored = trimEdgeBr(restored);
+        if (isBlankHtml(restored)) continue;
+        var p = document.createElement("p");
+        p.innerHTML = restored;
+        out.push(p);
+      }
+      return out.length ? out : [pEl];
+    }
+
+    function applyCallout(bq, kind) {
       var info = META[kind];
       if (!info) return;
-
-      var rest = firstEl.innerHTML.slice(match[0].length);
-      if (rest.replace(/<br\s*\/?>|\s|&nbsp;/gi, "") === "") {
-        bq.removeChild(firstEl);
-      } else {
-        firstEl.innerHTML = rest;
+      var firstEl = bq.firstElementChild;
+      if (firstEl && firstEl.tagName === "P") {
+        var m = firstEl.innerHTML.match(markerHead);
+        if (m) {
+          var rest = trimEdgeBr(firstEl.innerHTML.slice(m[0].length));
+          if (isBlankHtml(rest)) {
+            bq.removeChild(firstEl);
+          } else {
+            firstEl.innerHTML = rest;
+          }
+        }
       }
-
       var title = document.createElement("div");
       title.className = "callout-title";
       title.innerHTML = info.icon + "<span>" + info.label + "</span>";
       bq.classList.add("is-callout", "is-" + kind);
       bq.insertBefore(title, bq.firstChild);
+    }
+
+    var blocks = Array.prototype.slice.call(document.querySelectorAll(".post-content blockquote"));
+    blocks.forEach(function (bq) {
+      if (bq.classList.contains("is-callout")) return;
+
+      /* Wrap rare blockquotes with raw inline/text children (no <p>) */
+      if (!bq.querySelector("p, ul, ol, pre, table, blockquote, div") && bq.childNodes.length) {
+        if (markerHead.test(bq.innerHTML)) {
+          var wrapP = document.createElement("p");
+          wrapP.innerHTML = bq.innerHTML;
+          bq.innerHTML = "";
+          bq.appendChild(wrapP);
+        }
+      }
+
+      /* Expand direct children (split merged callouts inside a single <p>) */
+      var kids = Array.prototype.slice.call(bq.children);
+      var expanded = [];
+      var hasAnyMarker = false;
+      for (var i = 0; i < kids.length; i++) {
+        var el = kids[i];
+        if (el.tagName === "P") {
+          var parts = splitParagraphByMarkers(el);
+          for (var j = 0; j < parts.length; j++) {
+            if (markerHead.test(parts[j].innerHTML)) hasAnyMarker = true;
+            expanded.push(parts[j]);
+          }
+        } else {
+          expanded.push(el);
+        }
+      }
+      if (!hasAnyMarker) return;
+
+      /* Group elements so consecutive > [!...] blocks become separate callout cards */
+      var groups = [];
+      var current = null;
+      for (var k = 0; k < expanded.length; k++) {
+        var node = expanded[k];
+        var m = node.tagName === "P" ? node.innerHTML.match(markerHead) : null;
+        if (m) {
+          current = { kind: m[1].toLowerCase(), nodes: [node] };
+          groups.push(current);
+        } else {
+          if (!current) {
+            current = { kind: null, nodes: [] };
+            groups.push(current);
+          }
+          current.nodes.push(node);
+        }
+      }
+
+      if (groups.length === 1 && groups[0].kind) {
+        while (bq.firstChild) bq.removeChild(bq.firstChild);
+        for (var a = 0; a < groups[0].nodes.length; a++) {
+          bq.appendChild(groups[0].nodes[a]);
+        }
+        applyCallout(bq, groups[0].kind);
+        return;
+      }
+
+      var parent = bq.parentNode;
+      if (!parent) return;
+      var frag = document.createDocumentFragment();
+      for (var g = 0; g < groups.length; g++) {
+        var grp = groups[g];
+        var newBq = document.createElement("blockquote");
+        for (var r = 0; r < grp.nodes.length; r++) {
+          newBq.appendChild(grp.nodes[r]);
+        }
+        if (grp.kind) {
+          applyCallout(newBq, grp.kind);
+        }
+        frag.appendChild(newBq);
+      }
+      parent.replaceChild(frag, bq);
     });
   }
 
@@ -1315,7 +1425,7 @@
 
     if (window.console && window.console.log) {
       window.console.log(
-        "%c Lumen v1.0.8 %c 清爽而有温度 ",
+        "%c Lumen v1.0.9 %c 清爽而有温度 ",
         "color:#fff;background:#356bd8;padding:3px 6px;border-radius:3px 0 0 3px;font-weight:600",
         "color:#e2e8f0;background:#171d29;padding:3px 6px;border-radius:0 3px 3px 0"
       );
