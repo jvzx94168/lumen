@@ -1,16 +1,13 @@
 <?php if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 $this->need('header.php');
-$metaDefaults = array('hideZeroComments', 'showViews', 'showReadTime', 'hideClosedNotice', 'hideEmptyTags');
+$metaDefaults = array('hideZeroComments', 'showViews', 'showReadTime', 'showUpdated', 'hideClosedNotice', 'hideEmptyTags');
 $hideZeroComments = lumen_has_flag('metaOptions', 'hideZeroComments', $metaDefaults);
 $showViews = lumen_has_flag('metaOptions', 'showViews', $metaDefaults);
 $showReadTime = lumen_has_flag('metaOptions', 'showReadTime', $metaDefaults);
 $hideEmptyTags = lumen_has_flag('metaOptions', 'hideEmptyTags', $metaDefaults);
 $bcDefaults = array('Postshow', 'Text', 'Pageshow');
 $catalogEnabled = lumen_option('catalog', 'open') === 'post' && isset($this->fields) && !empty($this->fields->catalog);
-$lumenCreatedTs = (int)$this->created;
-$lumenModifiedTs = (int)$this->modified;
-$lumenShowUpdated = !$this->hidden && $lumenCreatedTs > 0 && ($lumenModifiedTs - $lumenCreatedTs) > 86400;
-$lumenTzOffset = (int)$this->options->timezone;
+$lumenUpdatedHtml = lumen_updated_date($this);
 ?>
 <?php if (lumen_has_flag('Breadcrumbs', 'Postshow', $bcDefaults)): ?>
 <nav class="breadcrumbs" aria-label="面包屑">
@@ -21,9 +18,7 @@ $lumenTzOffset = (int)$this->options->timezone;
 <h1 class="post-title"><?php $this->title(); ?></h1>
 <ul class="post-meta">
 <li><time datetime="<?php $this->date('c'); ?>"><?php $this->date(); ?></time></li>
-<?php if ($lumenShowUpdated): ?>
-<li>更新于 <time datetime="<?php echo htmlspecialchars(gmdate('c', $lumenModifiedTs), ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars(gmdate('Y-m-d', $lumenModifiedTs + $lumenTzOffset), ENT_QUOTES, 'UTF-8'); ?></time></li>
-<?php endif; ?>
+<?php if ($lumenUpdatedHtml !== ''): echo $lumenUpdatedHtml . PHP_EOL; endif; ?>
 <li><?php $this->category(', ', true); ?></li>
 <?php if ($this->commentsNum > 0 || !$hideZeroComments): ?>
 <li><a href="<?php $this->permalink(); ?>#comments"><?php $this->commentsNum('暂无评论', '%d 条评论'); ?></a></li>

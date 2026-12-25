@@ -8,6 +8,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 $this->need('header.php');
 lumen_breadcrumbs($this);
 $publishedNum = (int)Typecho_Widget::widget('Widget_Stat')->publishedPostsNum;
+$lumenTzOffset = (int)$this->options->timezone;
 ?>
 <article class="post">
 <h1 class="post-title"><?php $this->title(); ?></h1>
@@ -19,7 +20,7 @@ if ($publishedNum > 0) {
     $year = 0;
     $opened = false;
     while ($archives->next()) {
-        $yearTmp = (int)date('Y', $archives->created);
+        $yearTmp = (int)gmdate('Y', (int)$archives->created + $lumenTzOffset);
         if ($year !== $yearTmp) {
             if ($opened) {
                 echo '</ul>';
@@ -28,7 +29,7 @@ if ($publishedNum > 0) {
             $opened = true;
             echo '<h3>' . $year . ' 年</h3><ul>';
         }
-        $dateStr = date('m/d', $archives->created);
+        $dateStr = gmdate('m/d', (int)$archives->created + $lumenTzOffset);
         $title = htmlspecialchars((string)$archives->title, ENT_QUOTES, 'UTF-8');
         if (lumen_is_on('PjaxOption', false) && $archives->hidden) {
             echo '<li><span class="archive-date">' . $dateStr . '</span><span>' . $title . '</span></li>';

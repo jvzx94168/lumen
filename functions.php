@@ -1,7 +1,7 @@
 <?php
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-define('LUMEN_VERSION', '1.0.9');
+define('LUMEN_VERSION', '1.0.10');
 
 $lumenGravatar = Helper::options()->GravatarUrl;
 if (!defined('__TYPECHO_GRAVATAR_PREFIX__') && !empty($lumenGravatar)) {
@@ -232,10 +232,11 @@ function themeConfig($form) {
             'hideZeroComments' => _t('无评论时隐藏「暂无评论」'),
             'showViews'        => _t('显示文章阅读次数'),
             'showReadTime'     => _t('显示预计阅读时长'),
+            'showUpdated'      => _t('显示文章/独立页面最后更新日期'),
             'hideClosedNotice' => _t('关闭评论且无留言时隐藏「评论已关闭」'),
             'hideEmptyTags'    => _t('无标签时隐藏「标签: none」'),
         ),
-        array('hideZeroComments', 'showViews', 'showReadTime', 'hideClosedNotice', 'hideEmptyTags'),
+        array('hideZeroComments', 'showViews', 'showReadTime', 'showUpdated', 'hideClosedNotice', 'hideEmptyTags'),
         _t('文章元信息与空状态净化'),
         _t('原生 PHP 控制输出，不再依赖前端脚本隐藏无意义占位文字。')
     );
@@ -472,6 +473,10 @@ function lumen_track_post_views($archive) {
     }
     $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string)$_SERVER['REQUEST_METHOD']) : 'GET';
     if ($method !== 'GET') {
+        return;
+    }
+    $ua = isset($_SERVER['HTTP_USER_AGENT']) ? (string)$_SERVER['HTTP_USER_AGENT'] : '';
+    if ($ua !== '' && preg_match('/bot|spider|crawl|slurp|mediapartners|bingpreview|headlesschrome|lighthouse|uptime|curl|wget|python-requests/i', $ua)) {
         return;
     }
     $db = Typecho_Db::get();
@@ -803,6 +808,25 @@ function lumen_reading_time($archive) {
         $minutes = 1;
     }
     return '约 ' . $minutes . ' 分钟';
+}
+
+/**
+ * 获取文章/独立页面最后更新日期 HTML（可选开关，且仅修改晚于发布超过 24 小时时返回）
+ */
+function lumen_updated_date($archive) {
+    $metaDefaults = array('hideZeroComments', 'showViews', 'showReadTime', 'showUpdated', 'hideClosedNotice', 'hideEmptyTags');
+    if (!lumen_has_flag('metaOptions', 'showUpdated', $metaDefaults) || !empty($archive->hidden)) {
+        return '';
+    }
+    $created = isset($archive->created) ? (int)$archive->created : 0;
+    $modified = isset($archive->modified) ? (int)$archive->modified : 0;
+    if ($created <= 0 || ($modified - $created) <= 86400) {
+        return '';
+    }
+    $tzOffset = (int)Helper::options()->timezone;
+    $iso = htmlspecialchars(gmdate('c', $modified), ENT_QUOTES, 'UTF-8');
+    $label = htmlspecialchars(gmdate('Y-m-d', $modified + $tzOffset), ENT_QUOTES, 'UTF-8');
+    return '<li>更新于 <time datetime="' . $iso . '">' . $label . '</time></li>';
 }
 
 /**

@@ -17,7 +17,7 @@ $lumenCdn = lumen_option('cjCDN', 'jd');
 <?php endif; ?>
 </ul>
 <?php endif; ?>
-<p>&copy; <?php echo date('Y'); ?> <a href="<?php $this->options->siteUrl(); ?>"><?php $this->options->title(); ?></a>. Powered by <a href="https://typecho.org" target="_blank" rel="noopener noreferrer">Typecho</a> &amp; <a href="https://github.com/jvzx94168/lumen" target="_blank" rel="noopener noreferrer">Lumen</a>.</p>
+<p>&copy; <?php echo gmdate('Y', time() + (int)$this->options->timezone); ?> <a href="<?php $this->options->siteUrl(); ?>"><?php $this->options->title(); ?></a>. Powered by <a href="https://typecho.org" target="_blank" rel="noopener noreferrer">Typecho</a> &amp; <a href="https://github.com/jvzx94168/lumen" target="_blank" rel="noopener noreferrer">Lumen</a>.</p>
 <?php if ($this->options->footerText): ?>
 <p><?php echo $this->options->footerText; ?></p>
 <?php endif; ?>

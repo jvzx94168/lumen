@@ -26,6 +26,7 @@ $lumenHeaderSub = trim((string)$this->options->headerSubtitle);
 <meta http-equiv="X-UA-Compatible" content="IE=edge" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="color-scheme" content="light dark" />
+<meta name="theme-color" id="lumen-theme-color" content="#fafafa" />
 <?php if ($this->options->favicon): ?>
 <link rel="shortcut icon" href="<?php echo htmlspecialchars((string)$this->options->favicon, ENT_QUOTES, 'UTF-8'); ?>" />
 <?php endif; ?>
@@ -43,7 +44,7 @@ if ($this->is('index') && $this->options->subTitle) {
 }
 ?></title>
 <script>
-(function(){try{var d=<?php echo json_encode((string)$lumenDefaultTheme); ?>,s=localStorage.getItem("lumen-theme"),m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,t=(s==="dark"||s==="light")?s:(d==="dark"||d==="light"?d:(m?"dark":"light"));document.documentElement.setAttribute("data-theme",t)}catch(e){}})();
+(function(){try{var d=<?php echo json_encode((string)$lumenDefaultTheme); ?>,s=localStorage.getItem("lumen-theme"),m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,t=(s==="dark"||s==="light")?s:(d==="dark"||d==="light"?d:(m?"dark":"light"));document.documentElement.setAttribute("data-theme",t);var mc=document.getElementById("lumen-theme-color");if(mc)mc.setAttribute("content",t==="dark"?"#0f131a":"#fafafa")}catch(e){}})();
 </script>
 <?php $this->header('generator=&template=&pingback=&xmlrpc=&wlw=&commentReply=&rss1=&antiSpam='); ?>
 <link rel="stylesheet" href="<?php lumen_asset_url('assets/css/lumen.css'); ?>" />

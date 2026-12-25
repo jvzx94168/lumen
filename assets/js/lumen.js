@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.9 - Clean, Warm & Minimalist Vanilla JS Engine
+   Lumen v1.0.10 - Clean, Warm & Minimalist Vanilla JS Engine
    Theme Toggle / Fixed Header / Reading Progress / Mobile Drawer
    Search Auto-Collapse / Pinned Code Toolbar + Copy / Table Wrap
    Floating & Compact TOC / Back to Top / Optional Music / Pjax & Ajax
@@ -73,12 +73,20 @@
       '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>' +
       "</svg>";
 
+    function syncThemeColor(isDark) {
+      var meta = document.getElementById("lumen-theme-color");
+      if (meta) {
+        meta.setAttribute("content", isDark ? "#0f131a" : "#fafafa");
+      }
+    }
+
     function syncButton() {
       var isDark = getEffectiveTheme() === "dark";
       btn.innerHTML = isDark ? ICON_SUN : ICON_MOON;
       var label = isDark ? "切换到浅色模式" : "切换到暗黑模式";
       btn.setAttribute("aria-label", label);
       btn.title = label;
+      syncThemeColor(isDark);
     }
 
     function applyTheme(next) {
@@ -526,17 +534,54 @@
     });
   }
 
-  /* 7. Table Scroll Wrappers (Idempotent) */
+  /* 7. Table Scroll Wrappers & Overflow Edge Hints (Idempotent) */
+  var tableResizeBound = false;
+
+  function updateTableHints() {
+    document.querySelectorAll(".post-content .table-shell").forEach(function (shell) {
+      var wrap = shell.querySelector(".table-wrap");
+      if (!wrap) return;
+      var maxScroll = wrap.scrollWidth - wrap.clientWidth;
+      shell.classList.toggle("is-scroll-left", maxScroll > 2 && wrap.scrollLeft > 2);
+      shell.classList.toggle("is-scroll-right", maxScroll > 2 && (maxScroll - wrap.scrollLeft) > 2);
+    });
+  }
+
   function enhanceTables() {
     document.querySelectorAll(".post-content table").forEach(function (table) {
-      if (table.parentElement && table.parentElement.classList.contains("table-wrap")) return;
-      var wrap = document.createElement("div");
-      wrap.className = "table-wrap";
-      if (table.parentNode) {
-        table.parentNode.insertBefore(wrap, table);
-        wrap.appendChild(table);
+      var wrap = table.parentElement && table.parentElement.classList.contains("table-wrap")
+        ? table.parentElement
+        : null;
+      if (!wrap) {
+        wrap = document.createElement("div");
+        wrap.className = "table-wrap";
+        if (table.parentNode) {
+          table.parentNode.insertBefore(wrap, table);
+          wrap.appendChild(table);
+        }
+      }
+      var shell = wrap.parentElement && wrap.parentElement.classList.contains("table-shell")
+        ? wrap.parentElement
+        : null;
+      if (!shell) {
+        shell = document.createElement("div");
+        shell.className = "table-shell";
+        if (wrap.parentNode) {
+          wrap.parentNode.insertBefore(shell, wrap);
+          shell.appendChild(wrap);
+        }
+      }
+      if (!wrap.getAttribute("data-scroll-hint-bound")) {
+        wrap.setAttribute("data-scroll-hint-bound", "1");
+        wrap.addEventListener("scroll", updateTableHints, { passive: true });
       }
     });
+    if (!tableResizeBound) {
+      tableResizeBound = true;
+      window.addEventListener("resize", updateTableHints);
+      window.addEventListener("load", updateTableHints);
+    }
+    updateTableHints();
   }
 
   /* 8. Friend Link Favicon Fallback */
@@ -1425,7 +1470,7 @@
 
     if (window.console && window.console.log) {
       window.console.log(
-        "%c Lumen v1.0.9 %c 清爽而有温度 ",
+        "%c Lumen v1.0.10 %c 清爽而有温度 ",
         "color:#fff;background:#356bd8;padding:3px 6px;border-radius:3px 0 0 3px;font-weight:600",
         "color:#e2e8f0;background:#171d29;padding:3px 6px;border-radius:0 3px 3px 0"
       );

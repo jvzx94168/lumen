@@ -2,6 +2,26 @@
 
 本文档记录 **Lumen** 主题的版本变更，格式参考 Keep a Changelog。
 
+## [1.0.10] - 2026-12-25
+
+稳定性收尾与阅读细节汇总版本，在 `metaOptions` 中新增 1 个可选子项 `showUpdated`（无新增独立表单），可直接覆盖 `v1.0.9`。
+
+### 新增 (Added)
+- **文章/独立页面最后更新日期改为可选开关（`showUpdated`）**：在 `metaOptions`（「文章元信息与空状态净化」）内新增 `showUpdated` 子项，统一由 `lumen_updated_date()` 驱动并覆盖 `post.php` 与 `page.php`（仅非加密且修改时间晚于发布时间超过 24 小时时输出 `更新于 YYYY-MM-DD`）。新安装默认勾选；从旧版升级的站点因已保存旧配置数组，按需前往后台勾选保存即可。
+- **键盘与阅读排版细节汇总**：
+  - 补充 `:focus-visible` 键盘焦点环（点击不显示外框，Tab 切换清晰可见，并适配 `#search` 与代码块工具栏按钮防裁切）；
+  - `.table-wrap` 外层新增 `.table-shell`，窄屏表格实际产生横向溢出时左右边缘显示极淡渐隐提示（随滚动与窗口缩放实时更新）；
+  - 新增 `<kbd>` 按键排版样式，适配浅色与暗黑模式；
+  - 新增移动端 `<meta name="theme-color">`（`#fafafa` / `#0f131a`），在首帧初始化、手动切换与系统主题变更时实时同步。
+
+### 修复 (Fixed)
+- **修复暗黑模式打印 / 导出 PDF 低对比度问题**：在 `@media print` 内强制重置浅色 CSS 变量（覆盖 `:root[data-theme="dark"][data-accent]` 权重），将代码块与 Highlight.js 语法配色切换为白底深字，移除图片暗色滤镜与表格渐隐遮罩，并放开宽表横向打印溢出。
+- **对齐归档页与页脚日期的站点时区**：`page-archives.php` 与 `footer.php` 改为使用 `gmdate(..., $ts + (int)$this->options->timezone)`，避免 UTC 服务器下深夜文章跨日或跨年偏移。
+- **过滤常见爬虫/脚本对阅读量的虚增**：`lumen_track_post_views()` 新增常见 Bot / 爬虫 UA 判断（`bot` / `spider` / `crawl` / `curl` / `wget` 等），避免无 Cookie 抓取重复计入阅读次数。
+
+### 优化 (Changed)
+- 提升 `LUMEN_VERSION`、`index.php`、`lumen.css` 与 `lumen.js` 至 `1.0.10`，同步更新 `README.md` 说明。
+
 ## [1.0.9] - 2026-12-25
 
 解析与渲染兼容修复版本，**零后台配置变更**，可直接覆盖 `v1.0.8`。
