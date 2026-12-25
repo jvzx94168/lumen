@@ -15,6 +15,7 @@ lumen_breadcrumbs($this);
 <div class="post-content">
 <?php $this->content(); ?>
 </div>
+<?php lumen_render_post_actions($this, true, true); ?>
 </article>
 <?php
 if (!function_exists('threadedComments')) {

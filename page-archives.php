@@ -13,7 +13,12 @@ $lumenTzOffset = (int)$this->options->timezone;
 <article class="post">
 <h1 class="post-title"><?php $this->title(); ?></h1>
 <div class="archive-list">
-<p class="archive-count">共发布 <?php echo $publishedNum; ?> 篇文章</p>
+<div class="archive-toolbar">
+<p class="archive-count" id="archive-count" data-total="<?php echo $publishedNum; ?>">共发布 <?php echo $publishedNum; ?> 篇文章</p>
+<?php if ($publishedNum > 0): ?>
+<input type="search" id="archive-filter" class="archive-filter" placeholder="筛选标题或日期……" aria-label="筛选归档文章" autocomplete="off" />
+<?php endif; ?>
+</div>
 <?php
 if ($publishedNum > 0) {
     $this->widget('Widget_Contents_Post_Recent', 'pageSize=' . $publishedNum)->to($archives);
@@ -40,11 +45,13 @@ if ($publishedNum > 0) {
     if ($opened) {
         echo '</ul>';
     }
+    echo '<p class="archive-empty" id="archive-empty" hidden>没有匹配的文章，换个关键词试试。</p>';
 } else {
     echo '<p>暂无已发布的文章。</p>';
 }
 ?>
 </div>
+<?php lumen_render_post_actions($this, true, true); ?>
 </article>
 </div>
 <?php if (!lumen_is_on('OneCOL', true)): $this->need('sidebar.php'); endif; ?>

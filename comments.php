@@ -50,7 +50,7 @@ echo $commentClass;
 $this->comments()->to($comments);
 $hasComments = $comments->have();
 $allowComment = $this->allow('comment');
-$hideClosed = lumen_has_flag('metaOptions', 'hideClosedNotice', array('hideZeroComments', 'showViews', 'showReadTime', 'hideClosedNotice', 'hideEmptyTags'));
+$hideClosed = lumen_has_flag('metaOptions', 'hideClosedNotice', lumen_meta_defaults());
 
 if ($hasComments || $allowComment || !$hideClosed):
 ?>

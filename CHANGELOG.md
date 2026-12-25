@@ -2,6 +2,28 @@
 
 本文档记录 **Lumen** 主题的版本变更，格式参考 Keep a Changelog。
 
+## [1.0.12] - 2026-12-25
+
+内容运营、查阅提效与兼容性汇总版本（含置顶/相关文章链接修复及目录滚动偏移修复）；新增 `stickyPosts` 与 `showRelated` 两个可选配置项，可直接覆盖 `v1.0.11`。
+
+### 新增 (Added)
+- **首页文章置顶（`stickyPosts`）**：后台填写英文逗号分隔的文章 CID（如 `66, 68`），无需改动数据库结构即可在首页第 1 页顶部按指定顺序展示（标题前附克制的「置顶」徽章）；主列表与 Ajax 翻页自动跳过已置顶 CID 避免重复出现（归档页与 RSS 保持时间倒序）。
+- **文末「相关文章」推荐（`showRelated`）**：可选开关（默认启用），在文章页底部展示最多 4 篇相关内容（优先按共同标签重叠数排序，不足时按同分类补齐，自动排除加密文章；计数排序在 PHP 层完成，兼容 MySQL 8 `ONLY_FULL_GROUP_BY` / PostgreSQL / SQLite）。
+- **管理员专属「编辑」快捷按钮**：仅在已登录且具备编辑权限（管理员/编辑或作者本人）时，在文章、独立页面及归档/友链/轻语页面底部显示 `编辑` 胶囊按钮，一键跳转 `write-post.php` / `write-page.php`，普通访客不可见。
+- **全局快捷搜索（`/` 或 `Ctrl/Cmd + K`）与关键词高亮**：非输入框聚焦及灯箱未打开时可直接唤起搜索框并全选输入（移动端同步展开抽屉菜单），按 `Esc` 收回；搜索结果标题与摘要匹配词自动包裹 `<mark class="search-hl">` 柔和高亮（安全跳过标签、属性、实体及代码块）。
+- **归档页实时筛选框**：`page-archives.php` 顶部新增多关键词 AND 实时过滤框，即时匹配标题与日期、自动隐藏空年份并更新匹配篇数（移动端 `16px` 防缩放，打印模式自动隐藏）。
+
+### 修复 (Fixed)
+- **修复点击目录/锚点后高亮错位到上一小节及双倍顶部留白的问题**：移除 `.post-content h2, h3, h4` 与 `.post-content .code-block` 上重复叠加的 `scroll-margin-top`（`html { scroll-padding-top }` 仅作原生锚点定位）；将目录跳转、`#` 锚点与折叠代码块回视全部由 `scrollIntoView` 改为基于 `window.scrollTo` 的精确像素计算 `scrollToElement()`（彻底免疫旧样式/`CustomCSS` 残留的 `scroll-margin-top` 与浏览器子像素/兼容差异），`HeadFixed=0` 时自动对齐为 `18px`；同时为 TOC / `#` 锚点点击增加平滑滚动目标锁定并过滤触控板点击后的微弱惯性 `wheel` 抖动（主动滚轮、触摸、滚动键、拖动滚动条、`hashchange` 或顶/底按钮立即解锁）。
+- **修复 Typecho 1.3.0 下置顶文章与相关推荐链接指向当前页/首页的问题**：新增 `lumen_is_valid_content_link()` 与 `lumen_hydrate_content_row()`，优先通过 `Helper::widgetById('Contents', $cid)` 读取对象属性 `->permalink` / `->hidden` / `->categories`（并按需补全分类链接），异常时依次回退至独立别名 `Widget_Abstract_Contents@lumen_row_{cid}` 与 `Router::url()`，统一覆盖置顶、相关文章、侧边栏列表、轻语与友链「更多…」入口并拦截空 `href` 输出。
+- **修复短页面目录初始高亮误指末尾与减少动态效果一致性**：为目录底边判定增加 `scrollable > 60` 保护；抽离全局 `getScrollBehavior()` 统一应用于目录跳转、`#` 锚点、长代码块折叠回视与顶/底按钮。
+
+### 优化与合并 (Changed & Refactored)
+- **合并文章列表渲染与操作栏**：抽离 `lumen_list_context()`、`lumen_render_list_card()` 与 `lumen_render_post_actions()` 统一服务首页、归档、置顶卡片及各独立页面，消除重复模板代码。
+- **静态资源自动防缓存（不升版本号）**：`lumen_asset_url()` 在本地文件存在时自动附加 `filemtime`（`?ver=1.0.12.<mtime>`），替换文件后即可强制刷新浏览器与 CDN 缓存。
+- **列表页性能与配置收敛**：新增 `lumen_prime_views_cache()` 批量预热阅读量（单次 `IN` 查询消除 N+1），为 `lumen_find_contents()` 增加请求级静态缓存；抽离 `lumen_meta_defaults()` 修复多处硬编码默认键漂移，并新增 `lumen_get_prop()` 兼容 Typecho 1.1/1.2/1.3 魔法属性读取。
+- 提升 `LUMEN_VERSION`、`index.php`、`lumen.css` 与 `lumen.js` 至 `1.0.12`，同步更新 `README.md` 配置表与特性说明。
+
 ## [1.0.11] - 2026-12-25
 
 快捷导航与文章底部微操作补充版本，新增 1 个可选开关 `scrollBottom`（默认启用），可直接覆盖 `v1.0.10`。

@@ -97,8 +97,8 @@ if (!($lumenTitleForm === 'logo' && $this->options->logoUrl)) {
 <?php if ($lumenShowSearch): ?>
 <div id="site-search">
 <form id="search" method="post" action="<?php $this->options->siteUrl(); ?>" role="search">
-<input type="text" id="s" name="s" class="text" placeholder="输入关键字搜索" enterkeyhint="search" autocomplete="off" required />
-<button type="submit" aria-label="搜索" aria-expanded="false" title="搜索"></button>
+<input type="text" id="s" name="s" class="text" placeholder="输入关键字搜索" enterkeyhint="search" autocomplete="off" aria-keyshortcuts="/ Control+K Meta+K" required />
+<button type="submit" aria-label="搜索" aria-expanded="false" title="搜索（/ 或 Ctrl/Cmd+K）"></button>
 </form>
 </div>
 <?php endif; ?>

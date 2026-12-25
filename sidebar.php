@@ -84,7 +84,7 @@ $sbDefaults = array('ShowRecentPosts', 'ShowRecentComments', 'ShowCategory', 'Sh
 <h3 class="widget-title">链接</h3>
 <ul class="widget-tile">
 <?php lumen_links($this->options->IndexLinksSort); ?>
-<?php $linksPage = lumen_find_contents('page-links.php', 'order', 'a', 1); if ($linksPage && isset($linksPage[0]['permalink'])): ?>
+<?php $linksPage = lumen_find_contents('page-links.php', 'order', 'a', 1); if ($linksPage && !empty($linksPage[0]['permalink'])): ?>
 <li><a href="<?php echo htmlspecialchars((string)$linksPage[0]['permalink'], ENT_QUOTES, 'UTF-8'); ?>">更多…</a></li>
 <?php endif; ?>
 </ul>

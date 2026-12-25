@@ -16,6 +16,7 @@ lumen_breadcrumbs($this);
 <?php lumen_links($this->options->InsideLinksSort, lumen_is_on('InsideLinksIcon', true) ? 1 : 0); ?>
 </ul>
 </div>
+<?php lumen_render_post_actions($this, true, true); ?>
 </article>
 <?php $this->need('comments.php'); ?>
 </div>

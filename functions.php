@@ -1,7 +1,7 @@
 <?php
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-define('LUMEN_VERSION', '1.0.11');
+define('LUMEN_VERSION', '1.0.12');
 
 $lumenGravatar = Helper::options()->GravatarUrl;
 if (!defined('__TYPECHO_GRAVATAR_PREFIX__') && !empty($lumenGravatar)) {
@@ -43,6 +43,224 @@ function lumen_has_flag($key, $flag, $defaults = array()) {
         return in_array($flag, $defaults, true);
     }
     return is_array($val) && in_array($flag, $val, true);
+}
+
+/**
+ * 文章元信息多选框默认开启项（全站单一数据源）
+ */
+function lumen_meta_defaults() {
+    return array('hideZeroComments', 'showViews', 'showReadTime', 'showUpdated', 'hideClosedNotice', 'hideEmptyTags');
+}
+
+/**
+ * 安全读取对象或数组属性（绕开 Typecho 1.1/1.2 magic __isset 差异）
+ */
+function lumen_get_prop($obj, $key, $default = null) {
+    if (is_array($obj)) {
+        return array_key_exists($key, $obj) ? $obj[$key] : $default;
+    }
+    if (!is_object($obj)) {
+        return $default;
+    }
+    $val = $obj->{$key};
+    return $val === null ? $default : $val;
+}
+
+/**
+ * 校验内容永久链接是否有效（排除空串、危险协议与误回退至首页的地址）
+ */
+function lumen_is_valid_content_link($url, $siteBase, $indexBase) {
+    $clean = lumen_safe_url($url);
+    if ($clean === '') {
+        return false;
+    }
+    $trimmed = rtrim($clean, '/');
+    if ($trimmed === '') {
+        return false;
+    }
+    if ($siteBase !== '' && $trimmed === $siteBase) {
+        return false;
+    }
+    if ($indexBase !== '' && $trimmed === $indexBase) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * 兼容 Typecho 1.1 / 1.2 / 1.3.0 补全内容行的 permalink / hidden / categories
+ */
+function lumen_hydrate_content_row($row, $withCats = false) {
+    if (!is_array($row) || empty($row['cid'])) {
+        return $row;
+    }
+    $cid = (int)$row['cid'];
+    if ($cid <= 0) {
+        return $row;
+    }
+
+    $options = Helper::options();
+    $siteBase = rtrim((string)$options->siteUrl, '/');
+    $indexBase = rtrim((string)$options->index, '/');
+
+    $existing = isset($row['permalink']) ? trim((string)$row['permalink']) : '';
+    $needLink = !lumen_is_valid_content_link($existing, $siteBase, $indexBase);
+    $needHidden = !array_key_exists('hidden', $row);
+    $needCats = false;
+    $needCatLinks = false;
+
+    if ($withCats) {
+        if (!isset($row['categories']) || !is_array($row['categories'])) {
+            $needCats = true;
+        } else {
+            foreach ($row['categories'] as $c) {
+                $cLink = (is_array($c) && isset($c['permalink'])) ? (string)$c['permalink'] : '';
+                if (!lumen_is_valid_content_link($cLink, $siteBase, $indexBase)) {
+                    $needCatLinks = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!$needLink && !$needHidden && !$needCats && !$needCatLinks) {
+        return $row;
+    }
+
+    $widget = null;
+    if (class_exists('Helper') && method_exists('Helper', 'widgetById')) {
+        try {
+            $w = Helper::widgetById('Contents', $cid);
+            if (is_object($w) && (!method_exists($w, 'have') || $w->have())) {
+                $widget = $w;
+            }
+        } catch (Throwable $e) {
+            $widget = null;
+        }
+    }
+
+    /* Fallback 1: isolated alias widget (never pollute unaliased singleton) */
+    if (!$widget) {
+        try {
+            $w = Typecho_Widget::widget('Widget_Abstract_Contents@lumen_row_' . $cid);
+            if (is_object($w)) {
+                $w->push($row);
+                $widget = $w;
+            }
+        } catch (Throwable $e) {
+            $widget = null;
+        }
+    }
+
+    if ($widget) {
+        if ($needLink) {
+            $link = trim((string)lumen_get_prop($widget, 'permalink', ''));
+            if (lumen_is_valid_content_link($link, $siteBase, $indexBase)) {
+                $row['permalink'] = $link;
+                $needLink = false;
+            }
+        }
+        if ($needHidden) {
+            $row['hidden'] = (bool)lumen_get_prop($widget, 'hidden', false);
+        }
+        if ($withCats && ($needCats || $needCatLinks)) {
+            $cats = lumen_get_prop($widget, 'categories', null);
+            if (is_array($cats)) {
+                $row['categories'] = $cats;
+                $needCats = false;
+            }
+        }
+    }
+
+    /* Fill missing category permalinks via Helper::widgetById('Metas', $mid) */
+    if ($withCats && isset($row['categories']) && is_array($row['categories']) && class_exists('Helper') && method_exists('Helper', 'widgetById')) {
+        foreach ($row['categories'] as $ci => $cat) {
+            if (!is_array($cat)) {
+                continue;
+            }
+            $cLink = isset($cat['permalink']) ? (string)$cat['permalink'] : '';
+            if (!lumen_is_valid_content_link($cLink, $siteBase, $indexBase) && isset($cat['mid']) && (int)$cat['mid'] > 0) {
+                try {
+                    $metaW = Helper::widgetById('Metas', (int)$cat['mid']);
+                    if (is_object($metaW)) {
+                        $mLink = trim((string)lumen_get_prop($metaW, 'permalink', ''));
+                        if (lumen_is_valid_content_link($mLink, $siteBase, $indexBase)) {
+                            $row['categories'][$ci]['permalink'] = $mLink;
+                        }
+                    }
+                } catch (Throwable $e) {
+                    /* ignore */
+                }
+            }
+        }
+    }
+
+    /* Fallback 2: pure Router::url() reconstruction (zero DB queries) */
+    if ($needLink) {
+        $rowType = (isset($row['type']) && ($row['type'] === 'post' || $row['type'] === 'page')) ? (string)$row['type'] : 'post';
+        $routeRow = $row;
+        $created = isset($row['created']) ? (int)$row['created'] : 0;
+        $tzOffset = (int)$options->timezone;
+        if ($created > 0) {
+            if (!isset($routeRow['year'])) {
+                $routeRow['year'] = gmdate('Y', $created + $tzOffset);
+            }
+            if (!isset($routeRow['month'])) {
+                $routeRow['month'] = gmdate('m', $created + $tzOffset);
+            }
+            if (!isset($routeRow['day'])) {
+                $routeRow['day'] = gmdate('d', $created + $tzOffset);
+            }
+        }
+        if (empty($routeRow['category']) && isset($row['categories'][0]['slug'])) {
+            $routeRow['category'] = (string)$row['categories'][0]['slug'];
+        }
+        if (empty($routeRow['directory']) && isset($row['categories'][0]['directory'])) {
+            $routeRow['directory'] = (string)$row['categories'][0]['directory'];
+        }
+        try {
+            $routed = '';
+            $nsRouter = '\Typecho\Router';
+            if (class_exists($nsRouter) && method_exists($nsRouter, 'url')) {
+                $routed = (string)call_user_func(array($nsRouter, 'url'), $rowType, $routeRow, $options->index);
+            } elseif (class_exists('Typecho_Router') && method_exists('Typecho_Router', 'url')) {
+                $routed = (string)Typecho_Router::url($rowType, $routeRow, $options->index);
+            }
+            if (lumen_is_valid_content_link($routed, $siteBase, $indexBase)) {
+                $row['permalink'] = $routed;
+            }
+        } catch (Throwable $e) {
+            /* keep row unchanged */
+        }
+    }
+
+    return $row;
+}
+
+/**
+ * 解析逗号/空格分隔的正整数 CID 列表（保序去重）
+ */
+function lumen_parse_id_list($raw) {
+    $raw = trim((string)$raw);
+    if ($raw === '') {
+        return array();
+    }
+    $parts = preg_split('/[\s,，;；]+/', $raw);
+    if (!is_array($parts)) {
+        return array();
+    }
+    $ids = array();
+    $seen = array();
+    foreach ($parts as $p) {
+        if ($p !== '' && ctype_digit($p)) {
+            $id = (int)$p;
+            if ($id > 0 && !isset($seen[$id])) {
+                $seen[$id] = true;
+                $ids[] = $id;
+            }
+        }
+    }
+    return $ids;
 }
 
 /**
@@ -235,6 +453,22 @@ function themeConfig($form) {
     );
     $form->addInput($showMoreBtn);
 
+    $stickyPosts = new Typecho_Widget_Helper_Form_Element_Text(
+        'stickyPosts', null, null,
+        _t('首页置顶文章 CID'),
+        _t('填入要置顶的文章 CID，多个用英文逗号分隔（如 66, 68），按填写顺序显示在首页第 1 页顶部；留空则关闭。')
+    );
+    $form->addInput($stickyPosts);
+
+    $showRelated = new Typecho_Widget_Helper_Form_Element_Radio(
+        'showRelated',
+        array(1 => _t('启用'), 0 => _t('关闭')),
+        1,
+        _t('文末「相关文章」推荐'),
+        _t('在文章详情页底部展示最多 4 篇相关文章（优先匹配共同标签，不足时按同分类补齐，自动排除加密文章）。')
+    );
+    $form->addInput($showRelated);
+
     $metaOptions = new Typecho_Widget_Helper_Form_Element_Checkbox(
         'metaOptions',
         array(
@@ -245,7 +479,7 @@ function themeConfig($form) {
             'hideClosedNotice' => _t('关闭评论且无留言时隐藏「评论已关闭」'),
             'hideEmptyTags'    => _t('无标签时隐藏「标签: none」'),
         ),
-        array('hideZeroComments', 'showViews', 'showReadTime', 'showUpdated', 'hideClosedNotice', 'hideEmptyTags'),
+        lumen_meta_defaults(),
         _t('文章元信息与空状态净化'),
         _t('原生 PHP 控制输出，不再依赖前端脚本隐藏无意义占位文字。')
     );
@@ -476,8 +710,8 @@ function lumen_ensure_views_column($db) {
  * 响应头发送前统计文章阅读量并写入 Cookie，避免 headers already sent
  */
 function lumen_track_post_views($archive) {
-    $cid = isset($archive->cid) ? (int)$archive->cid : 0;
-    if ($cid <= 0 || !$archive->is('single') || !empty($archive->hidden)) {
+    $cid = (int)lumen_get_prop($archive, 'cid', 0);
+    if ($cid <= 0 || !$archive->is('single') || (bool)lumen_get_prop($archive, 'hidden', false)) {
         return;
     }
     $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string)$_SERVER['REQUEST_METHOD']) : 'GET';
@@ -520,27 +754,73 @@ function lumen_track_post_views($archive) {
 }
 
 /**
+ * 批量预热阅读量缓存（单次 IN 查询消除列表页 N+1 查询）
+ */
+function lumen_prime_views_cache($cids) {
+    if (!is_array($cids) || empty($cids)) {
+        return;
+    }
+    $missing = array();
+    foreach ($cids as $cid) {
+        $id = (int)$cid;
+        if ($id > 0 && !isset($GLOBALS['LUMEN_VIEW_CACHE'][$id])) {
+            $missing[$id] = $id;
+        }
+    }
+    if (empty($missing)) {
+        return;
+    }
+    $db = Typecho_Db::get();
+    if (!lumen_ensure_views_column($db)) {
+        return;
+    }
+    $inList = implode(',', array_values($missing));
+    try {
+        $rows = $db->fetchAll(
+            $db->select('cid', 'views')
+                ->from('table.contents')
+                ->where('cid IN (' . $inList . ')')
+        );
+        foreach ($missing as $id) {
+            $GLOBALS['LUMEN_VIEW_CACHE'][$id] = 0;
+        }
+        if (is_array($rows)) {
+            foreach ($rows as $row) {
+                if (is_array($row) && isset($row['cid'])) {
+                    $GLOBALS['LUMEN_VIEW_CACHE'][(int)$row['cid']] = isset($row['views']) ? (int)$row['views'] : 0;
+                }
+            }
+        }
+    } catch (Exception $e) {
+        /* 回退到按篇查询 */
+    }
+}
+
+/**
  * 输出文章阅读量（读取缓存或按需查询，不再于正文中写 Cookie）
  */
-function lumen_post_views($archive) {
-    $cid = isset($archive->cid) ? (int)$archive->cid : 0;
+function lumen_post_views_by_cid($cid) {
+    $cid = (int)$cid;
     if ($cid <= 0) {
-        echo '暂无阅读';
-        return;
+        return '暂无阅读';
     }
     if (isset($GLOBALS['LUMEN_VIEW_CACHE'][$cid])) {
         $views = (int)$GLOBALS['LUMEN_VIEW_CACHE'][$cid];
     } else {
         $db = Typecho_Db::get();
         if (!lumen_ensure_views_column($db)) {
-            echo '暂无阅读';
-            return;
+            return '暂无阅读';
         }
         $row = $db->fetchRow($db->select('views')->from('table.contents')->where('cid = ?', $cid));
         $views = (is_array($row) && isset($row['views'])) ? (int)$row['views'] : 0;
         $GLOBALS['LUMEN_VIEW_CACHE'][$cid] = $views;
     }
-    echo $views === 0 ? '暂无阅读' : $views . ' 次阅读';
+    return $views === 0 ? '暂无阅读' : $views . ' 次阅读';
+}
+
+function lumen_post_views($archive) {
+    $cid = (int)lumen_get_prop($archive, 'cid', 0);
+    echo lumen_post_views_by_cid($cid);
 }
 
 /**
@@ -570,11 +850,20 @@ function themeInit($archive) {
  */
 function lumen_asset_url($path) {
     $options = Helper::options();
-    $ver = '?ver=' . LUMEN_VERSION;
+    $rel = ltrim((string)$path, '/');
+    $ver = LUMEN_VERSION;
+    $localFile = __DIR__ . '/' . $rel;
+    if (@is_file($localFile)) {
+        $mtime = @filemtime($localFile);
+        if ($mtime) {
+            $ver .= '.' . (int)$mtime;
+        }
+    }
+    $query = '?ver=' . $ver;
     if ($options->cjcdnAddress) {
-        echo htmlspecialchars(rtrim((string)$options->cjcdnAddress, '/') . '/' . ltrim((string)$path, '/') . $ver, ENT_QUOTES, 'UTF-8');
+        echo htmlspecialchars(rtrim((string)$options->cjcdnAddress, '/') . '/' . $rel . $query, ENT_QUOTES, 'UTF-8');
     } else {
-        $options->themeUrl(ltrim((string)$path, '/') . $ver);
+        $options->themeUrl($rel . $query);
     }
 }
 
@@ -756,9 +1045,127 @@ function lumen_url_replace($content) {
 }
 
 /**
- * 列表摘要渲染（确定性支持 <!--more--> 分割，兼容 Typecho 1.1 / 1.2 / 1.3）
+ * 安全高亮搜索关键词（跳过 HTML 标签、属性、实体及代码块）
  */
-function lumen_render_excerpt($archive) {
+function lumen_highlight_keywords($html, $keywords) {
+    $html = (string)$html;
+    $keywords = trim((string)$keywords);
+    if ($html === '' || $keywords === '') {
+        return $html;
+    }
+    $rawTerms = preg_split('/\s+/u', $keywords);
+    if (!is_array($rawTerms)) {
+        return $html;
+    }
+    $terms = array();
+    $seen = array();
+    foreach ($rawTerms as $t) {
+        $t = trim($t);
+        if ($t === '') {
+            continue;
+        }
+        $key = function_exists('mb_strtolower') ? mb_strtolower($t, 'UTF-8') : strtolower($t);
+        if (!isset($seen[$key])) {
+            $seen[$key] = true;
+            $terms[] = htmlspecialchars($t, ENT_QUOTES, 'UTF-8');
+        }
+        if (count($terms) >= 5) {
+            break;
+        }
+    }
+    if (empty($terms)) {
+        return $html;
+    }
+    usort($terms, function ($a, $b) {
+        $la = function_exists('mb_strlen') ? mb_strlen($a, 'UTF-8') : strlen($a);
+        $lb = function_exists('mb_strlen') ? mb_strlen($b, 'UTF-8') : strlen($b);
+        return $lb - $la;
+    });
+    $escaped = array_map(function ($t) {
+        return preg_quote($t, '/');
+    }, $terms);
+    $termRegex = '/(' . implode('|', $escaped) . ')/iu';
+
+    $parts = preg_split(
+        '/(<pre\b[^>]*>.*?<\/pre>|<code\b[^>]*>.*?<\/code>|<script\b[^>]*>.*?<\/script>|<style\b[^>]*>.*?<\/style>|<mark\b[^>]*>.*?<\/mark>)/is',
+        $html,
+        -1,
+        PREG_SPLIT_DELIM_CAPTURE
+    );
+    if (!is_array($parts)) {
+        return $html;
+    }
+    foreach ($parts as &$part) {
+        if ($part === '' || preg_match('/^<(?:pre|code|script|style|mark)\b/i', $part)) {
+            continue;
+        }
+        $tokens = preg_split('/(<[^>]+>|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);)/i', $part, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if (!is_array($tokens)) {
+            continue;
+        }
+        foreach ($tokens as &$tok) {
+            if ($tok === '' || $tok[0] === '<' || $tok[0] === '&') {
+                continue;
+            }
+            $replaced = preg_replace($termRegex, '<mark class="search-hl">$1</mark>', $tok);
+            if ($replaced !== null) {
+                $tok = $replaced;
+            }
+        }
+        unset($tok);
+        $part = implode('', $tokens);
+    }
+    unset($part);
+    return implode('', $parts);
+}
+
+/**
+ * 纯文本摘要截取（兼容有无 mbstring 环境）
+ */
+function lumen_plain_excerpt($html, $len = 200, $more = '…') {
+    $plain = html_entity_decode(strip_tags((string)$html), ENT_QUOTES, 'UTF-8');
+    $plain = trim((string)preg_replace('/\s+/u', ' ', $plain));
+    if ($plain === '') {
+        return '';
+    }
+    if (function_exists('mb_strlen') && function_exists('mb_substr')) {
+        if (mb_strlen($plain, 'UTF-8') > $len) {
+            return htmlspecialchars(mb_substr($plain, 0, $len, 'UTF-8') . $more, ENT_QUOTES, 'UTF-8');
+        }
+        return htmlspecialchars($plain, ENT_QUOTES, 'UTF-8');
+    }
+    preg_match_all('/./us', $plain, $chars);
+    if (isset($chars[0]) && count($chars[0]) > $len) {
+        return htmlspecialchars(implode('', array_slice($chars[0], 0, $len)) . $more, ENT_QUOTES, 'UTF-8');
+    }
+    return htmlspecialchars($plain, ENT_QUOTES, 'UTF-8');
+}
+
+/**
+ * 将数据库内容行转换为 HTML（支持 Markdown 与纯文本回退）
+ */
+function lumen_row_to_html($row) {
+    if (isset($row['content']) && is_string($row['content']) && $row['content'] !== '') {
+        return $row['content'];
+    }
+    $text = isset($row['text']) ? (string)$row['text'] : '';
+    if (strpos($text, '<!--markdown-->') === 0) {
+        $md = substr($text, 15);
+        if (class_exists('Markdown')) {
+            return (string)Markdown::convert($md);
+        }
+        if (class_exists('\Utils\Markdown')) {
+            return (string)\Utils\Markdown::convert($md);
+        }
+        return $md;
+    }
+    return nl2br(htmlspecialchars($text, ENT_QUOTES, 'UTF-8'));
+}
+
+/**
+ * 通用摘要渲染（同时支持 Widget_Archive 对象与置顶数组行）
+ */
+function lumen_render_excerpt_data($rawText, $htmlContent, $archiveObj = null, $highlightKw = '') {
     $mode = lumen_option('excerptMode', 'more');
     $len = (int)lumen_option('excerptLength', 200);
     if ($len < 20) {
@@ -767,17 +1174,17 @@ function lumen_render_excerpt($archive) {
     $options = Helper::options();
 
     if ($mode === 'full') {
-        $html = (string)$archive->content;
+        $html = (string)$htmlContent;
         if ($options->AttUrlReplace) {
             $html = lumen_url_replace($html);
         }
-        echo lumen_href_open(lumen_auto_link($html));
+        $out = lumen_href_open(lumen_auto_link($html));
+        echo $highlightKw !== '' ? lumen_highlight_keywords($out, $highlightKw) : $out;
         return;
     }
 
-    if ($mode === 'more' && strpos((string)$archive->text, '<!--more-->') !== false) {
-        $html = (string)$archive->content;
-        $parts = explode('<!--more-->', $html, 2);
+    if ($mode === 'more' && strpos((string)$rawText, '<!--more-->') !== false) {
+        $parts = explode('<!--more-->', (string)$htmlContent, 2);
         $summary = (string)preg_replace('/<p[^>]*>\s*<\/p>\s*$/i', '', rtrim($parts[0]));
         if (preg_match('/<p[^>]*>\s*$/i', $summary)) {
             $summary = (string)preg_replace('/<p[^>]*>\s*$/i', '', $summary);
@@ -790,21 +1197,41 @@ function lumen_render_excerpt($archive) {
         if ($options->AttUrlReplace) {
             $summary = lumen_url_replace($summary);
         }
-        echo lumen_href_open(lumen_auto_link($summary));
+        $out = lumen_href_open(lumen_auto_link($summary));
+        echo $highlightKw !== '' ? lumen_highlight_keywords($out, $highlightKw) : $out;
         return;
     }
 
-    echo '<p>';
-    $archive->excerpt($len, '…');
-    echo '</p>';
+    if (is_object($archiveObj) && method_exists($archiveObj, 'excerpt')) {
+        if ($highlightKw !== '') {
+            ob_start();
+            $archiveObj->excerpt($len, '…');
+            $buf = (string)ob_get_clean();
+            echo '<p>' . lumen_highlight_keywords($buf, $highlightKw) . '</p>';
+            return;
+        }
+        echo '<p>';
+        $archiveObj->excerpt($len, '…');
+        echo '</p>';
+        return;
+    }
+
+    $plain = lumen_plain_excerpt($htmlContent, $len, '…');
+    echo '<p>' . ($highlightKw !== '' ? lumen_highlight_keywords($plain, $highlightKw) : $plain) . '</p>';
 }
 
 /**
- * 预计阅读时长估算
+ * 列表摘要渲染（确定性支持 <!--more--> 分割，兼容 Typecho 1.1 / 1.2 / 1.3）
  */
-function lumen_reading_time($archive) {
-    $raw = (string)$archive->text;
-    $plain = trim(strip_tags($raw));
+function lumen_render_excerpt($archive) {
+    lumen_render_excerpt_data((string)$archive->text, (string)$archive->content, $archive, '');
+}
+
+/**
+ * 按原始文本估算预计阅读时长
+ */
+function lumen_reading_time_from_text($raw) {
+    $plain = trim(strip_tags((string)$raw));
     if ($plain === '') {
         return '约 1 分钟';
     }
@@ -820,15 +1247,21 @@ function lumen_reading_time($archive) {
 }
 
 /**
+ * 预计阅读时长估算
+ */
+function lumen_reading_time($archive) {
+    return lumen_reading_time_from_text((string)$archive->text);
+}
+
+/**
  * 获取文章/独立页面最后更新日期 HTML（可选开关，且仅修改晚于发布超过 24 小时时返回）
  */
 function lumen_updated_date($archive) {
-    $metaDefaults = array('hideZeroComments', 'showViews', 'showReadTime', 'showUpdated', 'hideClosedNotice', 'hideEmptyTags');
-    if (!lumen_has_flag('metaOptions', 'showUpdated', $metaDefaults) || !empty($archive->hidden)) {
+    if (!lumen_has_flag('metaOptions', 'showUpdated', lumen_meta_defaults()) || (bool)lumen_get_prop($archive, 'hidden', false)) {
         return '';
     }
-    $created = isset($archive->created) ? (int)$archive->created : 0;
-    $modified = isset($archive->modified) ? (int)$archive->modified : 0;
+    $created = (int)lumen_get_prop($archive, 'created', 0);
+    $modified = (int)lumen_get_prop($archive, 'modified', 0);
     if ($created <= 0 || ($modified - $created) <= 86400) {
         return '';
     }
@@ -839,18 +1272,15 @@ function lumen_updated_date($archive) {
 }
 
 /**
- * 自定义缩略图
+ * 构建自定义缩略图 HTML
  */
-function lumen_post_thumb($obj) {
-    if (!isset($obj->fields) || empty($obj->fields->thumb)) {
-        return false;
-    }
-    $thumb = trim((string)$obj->fields->thumb);
+function lumen_build_thumb_html($thumb, $htmlContent, $title) {
+    $thumb = trim((string)$thumb);
     if ($thumb === '') {
         return false;
     }
     if (is_numeric($thumb)) {
-        preg_match_all('/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', (string)$obj->content, $matches);
+        preg_match_all('/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', (string)$htmlContent, $matches);
         $idx = (int)$thumb - 1;
         if (isset($matches[1][$idx])) {
             $thumb = $matches[1][$idx];
@@ -865,8 +1295,423 @@ function lumen_post_thumb($obj) {
     if ($safeThumb === '') {
         return false;
     }
-    $alt = htmlspecialchars((string)$obj->title, ENT_QUOTES, 'UTF-8');
+    $alt = htmlspecialchars((string)$title, ENT_QUOTES, 'UTF-8');
     return '<img src="' . htmlspecialchars($safeThumb, ENT_QUOTES, 'UTF-8') . '" alt="' . $alt . '" loading="lazy" />';
+}
+
+/**
+ * 自定义缩略图
+ */
+function lumen_post_thumb($obj) {
+    $fields = lumen_get_prop($obj, 'fields', null);
+    $thumbVal = is_object($fields) ? lumen_get_prop($fields, 'thumb', '') : '';
+    if ((string)$thumbVal === '') {
+        return false;
+    }
+    return lumen_build_thumb_html($thumbVal, (string)lumen_get_prop($obj, 'content', ''), (string)lumen_get_prop($obj, 'title', ''));
+}
+
+/**
+ * 批量读取文章 thumb 自定义字段
+ */
+function lumen_get_thumb_map($cids) {
+    $map = array();
+    $clean = lumen_parse_id_list(is_array($cids) ? implode(',', $cids) : '');
+    if (empty($clean)) {
+        return $map;
+    }
+    try {
+        $db = Typecho_Db::get();
+        $rows = $db->fetchAll(
+            $db->select('cid', 'str_value')
+                ->from('table.fields')
+                ->where('name = ?', 'thumb')
+                ->where('cid IN (' . implode(',', $clean) . ')')
+        );
+        if (is_array($rows)) {
+            foreach ($rows as $row) {
+                if (is_array($row) && isset($row['cid']) && isset($row['str_value']) && trim((string)$row['str_value']) !== '') {
+                    $map[(int)$row['cid']] = trim((string)$row['str_value']);
+                }
+            }
+        }
+    } catch (Exception $e) {
+        /* 忽略字段读取异常 */
+    }
+    return $map;
+}
+
+/**
+ * 批量获取首页置顶文章（按配置 CID 顺序返回，单次主查询 + 预热 thumb/views）
+ */
+function lumen_get_sticky_posts($ids) {
+    static $cache = array();
+    if (!is_array($ids) || empty($ids)) {
+        return array();
+    }
+    $cacheKey = implode(',', $ids);
+    if (isset($cache[$cacheKey])) {
+        return $cache[$cacheKey];
+    }
+    $db = Typecho_Db::get();
+    $options = Helper::options();
+    $inList = implode(',', array_map('intval', $ids));
+    $rows = $db->fetchAll(
+        $db->select()->from('table.contents')
+            ->where('cid IN (' . $inList . ')')
+            ->where('type = ? AND status = ? AND created < ?', 'post', 'publish', $options->time),
+        array(Typecho_Widget::widget('Widget_Abstract_Contents'), 'filter')
+    );
+    $indexed = array();
+    $validCids = array();
+    if (is_array($rows)) {
+        foreach ($rows as $row) {
+            if (is_array($row) && isset($row['cid'])) {
+                $row = lumen_hydrate_content_row($row, true);
+                $id = (int)$row['cid'];
+                $indexed[$id] = $row;
+                $validCids[] = $id;
+                if (array_key_exists('views', $row)) {
+                    $GLOBALS['LUMEN_VIEW_CACHE'][$id] = (int)$row['views'];
+                }
+            }
+        }
+    }
+    $thumbs = lumen_get_thumb_map($validCids);
+    $ordered = array();
+    foreach ($ids as $id) {
+        if (!isset($indexed[$id])) {
+            continue;
+        }
+        $post = $indexed[$id];
+        $post['lumen_thumb'] = isset($thumbs[$id]) ? $thumbs[$id] : '';
+        $ordered[] = $post;
+    }
+    $cache[$cacheKey] = $ordered;
+    return $ordered;
+}
+
+/**
+ * 构建列表页统一渲染上下文（复用 index.php 与 archive.php）
+ */
+function lumen_list_context($searchKw = '') {
+    $metaDefaults = lumen_meta_defaults();
+    $options = Helper::options();
+    return array(
+        'hideZeroComments' => lumen_has_flag('metaOptions', 'hideZeroComments', $metaDefaults),
+        'showViews'        => lumen_has_flag('metaOptions', 'showViews', $metaDefaults),
+        'showReadTime'     => lumen_has_flag('metaOptions', 'showReadTime', $metaDefaults),
+        'showMoreBtn'      => lumen_is_on('showMoreBtn', true) && lumen_option('excerptMode', 'more') !== 'full',
+        'dateFormat'       => $options->postDateFormat ? (string)$options->postDateFormat : 'Y-m-d',
+        'tzOffset'         => (int)$options->timezone,
+        'searchKw'         => trim((string)$searchKw),
+    );
+}
+
+/**
+ * 渲染单张文章列表卡片（兼容 Widget_Archive 与置顶数组行）
+ */
+function lumen_render_list_card($item, $ctx, $isSticky = false) {
+    $isObj = is_object($item);
+    $cid = $isObj ? (int)$item->cid : (isset($item['cid']) ? (int)$item['cid'] : 0);
+    $permalink = $isObj ? (string)$item->permalink : (isset($item['permalink']) ? (string)$item['permalink'] : '');
+    $title = $isObj ? (string)$item->title : (isset($item['title']) ? (string)$item['title'] : '');
+    $created = $isObj ? (int)$item->created : (isset($item['created']) ? (int)$item['created'] : 0);
+    $hidden = (bool)lumen_get_prop($item, 'hidden', false);
+    $commentsNum = $isObj ? (int)$item->commentsNum : (isset($item['commentsNum']) ? (int)$item['commentsNum'] : 0);
+    $rawText = $isObj ? (string)$item->text : (isset($item['text']) ? (string)$item['text'] : '');
+
+    $cleanPermalink = lumen_safe_url($permalink);
+    $safePermalink = htmlspecialchars($cleanPermalink, ENT_QUOTES, 'UTF-8');
+    $safeTitle = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
+    $searchKw = isset($ctx['searchKw']) ? (string)$ctx['searchKw'] : '';
+    $titleHtml = $searchKw !== '' ? lumen_highlight_keywords($safeTitle, $searchKw) : $safeTitle;
+
+    $dateIso = htmlspecialchars(gmdate('c', $created), ENT_QUOTES, 'UTF-8');
+    $dateLabel = htmlspecialchars(gmdate($ctx['dateFormat'], $created + $ctx['tzOffset']), ENT_QUOTES, 'UTF-8');
+
+    $catHtml = '';
+    if ($isObj) {
+        ob_start();
+        $item->category(', ', true);
+        $catHtml = (string)ob_get_clean();
+    } elseif (isset($item['categories']) && is_array($item['categories'])) {
+        $catLinks = array();
+        foreach ($item['categories'] as $cat) {
+            if (is_array($cat) && isset($cat['name'])) {
+                $catName = htmlspecialchars((string)$cat['name'], ENT_QUOTES, 'UTF-8');
+                $catLink = isset($cat['permalink']) ? lumen_safe_url((string)$cat['permalink']) : '';
+                $catLinks[] = $catLink !== ''
+                    ? '<a href="' . htmlspecialchars($catLink, ENT_QUOTES, 'UTF-8') . '">' . $catName . '</a>'
+                    : '<span>' . $catName . '</span>';
+            }
+        }
+        $catHtml = implode(', ', $catLinks);
+    }
+
+    $articleCls = 'post' . ($isSticky ? ' is-sticky' : '') . ($hidden ? ' protected' : '');
+    echo '<article class="' . $articleCls . '">' . PHP_EOL;
+    echo '<h2 class="post-title">';
+    if ($isSticky) {
+        echo '<span class="sticky-badge">置顶</span>';
+    }
+    echo ($safePermalink !== '' ? '<a href="' . $safePermalink . '">' . $titleHtml . '</a>' : '<span>' . $titleHtml . '</span>') . '</h2>' . PHP_EOL;
+
+    echo '<ul class="post-meta">' . PHP_EOL;
+    echo '<li><time datetime="' . $dateIso . '">' . $dateLabel . '</time></li>' . PHP_EOL;
+    if ($catHtml !== '') {
+        echo '<li>' . $catHtml . '</li>' . PHP_EOL;
+    }
+    if ($commentsNum > 0 || empty($ctx['hideZeroComments'])) {
+        echo '<li>' . ($commentsNum === 0 ? '暂无评论' : $commentsNum . ' 条评论') . '</li>' . PHP_EOL;
+    }
+    if (!empty($ctx['showViews'])) {
+        echo '<li>' . lumen_post_views_by_cid($cid) . '</li>' . PHP_EOL;
+    }
+    if (!empty($ctx['showReadTime']) && !$hidden) {
+        echo '<li>' . lumen_reading_time_from_text($rawText) . '</li>' . PHP_EOL;
+    }
+    echo '</ul>' . PHP_EOL;
+
+    echo '<div class="post-content">' . PHP_EOL;
+    if ($hidden) {
+        $tokenUrl = htmlspecialchars((string)Typecho_Widget::widget('Widget_Security')->getTokenUrl($permalink), ENT_QUOTES, 'UTF-8');
+        echo '<form class="protected-form" action="' . $tokenUrl . '" method="post">' . PHP_EOL;
+        echo '<p class="word">本文已加密，请输入密码访问：</p>' . PHP_EOL;
+        echo '<div class="protected-row">' . PHP_EOL;
+        echo '<input type="password" class="text" name="protectPassword" placeholder="输入访问密码" required />' . PHP_EOL;
+        echo '<input type="submit" class="submit" value="解锁" />' . PHP_EOL;
+        echo '</div>' . PHP_EOL . '</form>' . PHP_EOL;
+    } else {
+        $htmlContent = $isObj ? (string)$item->content : lumen_row_to_html($item);
+        $thumb = $isObj
+            ? lumen_post_thumb($item)
+            : lumen_build_thumb_html(isset($item['lumen_thumb']) ? $item['lumen_thumb'] : '', $htmlContent, $title);
+        if ($thumb) {
+            echo '<p class="thumb">' . $thumb . '</p>' . PHP_EOL;
+        }
+        lumen_render_excerpt_data($rawText, $htmlContent, $isObj ? $item : null, $searchKw);
+        if (!empty($ctx['showMoreBtn']) && $safePermalink !== '') {
+            echo '<p class="more"><a href="' . $safePermalink . '" title="' . $safeTitle . '">阅读全文</a></p>' . PHP_EOL;
+        }
+    }
+    echo '</div>' . PHP_EOL . '</article>' . PHP_EOL;
+}
+
+/**
+ * 判断当前登录用户是否可编辑指定内容（管理员/编辑或作者本人）
+ */
+function lumen_can_edit($archive) {
+    $user = Typecho_Widget::widget('Widget_User');
+    if (!$user->hasLogin()) {
+        return false;
+    }
+    if ($user->pass('editor', true)) {
+        return true;
+    }
+    $uid = (int)lumen_get_prop($user, 'uid', 0);
+    $authorId = (int)lumen_get_prop($archive, 'authorId', -1);
+    return $uid > 0 && $authorId === $uid;
+}
+
+/**
+ * 渲染文章/独立页底部轻量操作栏（复制链接 / 打印 PDF / 管理员专属编辑）
+ */
+function lumen_render_post_actions($archive, $isPage = false, $editOnly = false) {
+    $canEdit = lumen_can_edit($archive);
+    if ($editOnly && !$canEdit) {
+        return;
+    }
+    echo '<div class="post-actions">' . PHP_EOL;
+    if (!$editOnly) {
+        $safeUrl = htmlspecialchars((string)$archive->permalink, ENT_QUOTES, 'UTF-8');
+        echo '<button type="button" id="copy-post-link" class="post-action-btn" data-url="' . $safeUrl . '" aria-label="复制链接">' . PHP_EOL;
+        echo '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>' . PHP_EOL;
+        echo '<span>复制链接</span>' . PHP_EOL . '</button>' . PHP_EOL;
+        echo '<button type="button" id="print-post-btn" class="post-action-btn" aria-label="打印或导出 PDF">' . PHP_EOL;
+        echo '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>' . PHP_EOL;
+        echo '<span>打印 / PDF</span>' . PHP_EOL . '</button>' . PHP_EOL;
+    }
+    if ($canEdit && (int)lumen_get_prop($archive, 'cid', 0) > 0) {
+        $writeFile = $isPage ? 'write-page.php' : 'write-post.php';
+        $editUrl = htmlspecialchars(rtrim((string)Helper::options()->adminUrl, '/') . '/' . $writeFile . '?cid=' . (int)$archive->cid, ENT_QUOTES, 'UTF-8');
+        echo '<a href="' . $editUrl . '" class="post-action-btn post-action-edit" target="_blank" rel="noopener noreferrer" no-pjax aria-label="编辑当前内容">' . PHP_EOL;
+        echo '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' . PHP_EOL;
+        echo '<span>编辑</span>' . PHP_EOL . '</a>' . PHP_EOL;
+    }
+    echo '</div>' . PHP_EOL;
+}
+
+/**
+ * 渲染文末相关文章（优先共同标签匹配，不足按同分类补齐，PHP 排序无 GROUP BY 兼容隐患）
+ */
+function lumen_render_related_posts($archive, $limit = 4) {
+    if (!lumen_is_on('showRelated', true) || (bool)lumen_get_prop($archive, 'hidden', false)) {
+        return;
+    }
+    $cid = (int)lumen_get_prop($archive, 'cid', 0);
+    if ($cid <= 0) {
+        return;
+    }
+    $tagMids = array();
+    $archiveTags = lumen_get_prop($archive, 'tags', array());
+    if (!empty($archiveTags) && is_array($archiveTags)) {
+        foreach ($archiveTags as $t) {
+            if (is_array($t) && isset($t['mid']) && (int)$t['mid'] > 0) {
+                $tagMids[(int)$t['mid']] = (int)$t['mid'];
+            }
+        }
+    }
+    $catMids = array();
+    $archiveCats = lumen_get_prop($archive, 'categories', array());
+    if (!empty($archiveCats) && is_array($archiveCats)) {
+        foreach ($archiveCats as $c) {
+            if (is_array($c) && isset($c['mid']) && (int)$c['mid'] > 0) {
+                $catMids[(int)$c['mid']] = (int)$c['mid'];
+            }
+        }
+    }
+    if (empty($tagMids) && empty($catMids)) {
+        return;
+    }
+
+    $db = Typecho_Db::get();
+    $options = Helper::options();
+    $now = $options->time;
+    $picked = array();
+
+    /* 1. Match shared tags (rank by overlap count DESC, created DESC) */
+    if (!empty($tagMids)) {
+        try {
+            $tagRows = $db->fetchAll(
+                $db->select('table.contents.cid', 'table.contents.created')
+                    ->from('table.relationships')
+                    ->join('table.contents', 'table.relationships.cid = table.contents.cid')
+                    ->where('table.relationships.mid IN (' . implode(',', array_values($tagMids)) . ')')
+                    ->where('table.contents.cid <> ?', $cid)
+                    ->where('table.contents.type = ? AND table.contents.status = ? AND table.contents.created < ?', 'post', 'publish', $now)
+                    ->where("(table.contents.password IS NULL OR table.contents.password = '')")
+            );
+            $scores = array();
+            if (is_array($tagRows)) {
+                foreach ($tagRows as $r) {
+                    if (!is_array($r) || !isset($r['cid'])) {
+                        continue;
+                    }
+                    $rid = (int)$r['cid'];
+                    if (!isset($scores[$rid])) {
+                        $scores[$rid] = array('cnt' => 0, 'created' => isset($r['created']) ? (int)$r['created'] : 0);
+                    }
+                    $scores[$rid]['cnt']++;
+                }
+            }
+            if (!empty($scores)) {
+                $cidsArr = array_keys($scores);
+                usort($cidsArr, function ($a, $b) use ($scores) {
+                    if ($scores[$a]['cnt'] !== $scores[$b]['cnt']) {
+                        return $scores[$b]['cnt'] - $scores[$a]['cnt'];
+                    }
+                    return $scores[$b]['created'] - $scores[$a]['created'];
+                });
+                foreach ($cidsArr as $rid) {
+                    $picked[$rid] = $rid;
+                    if (count($picked) >= $limit) {
+                        break;
+                    }
+                }
+            }
+        } catch (Exception $e) {
+            /* 忽略异常并尝试分类补齐 */
+        }
+    }
+
+    /* 2. Fill remaining slots from same category */
+    if (count($picked) < $limit && !empty($catMids)) {
+        try {
+            $exclude = array_values($picked);
+            $exclude[] = $cid;
+            $catRows = $db->fetchAll(
+                $db->select('table.contents.cid', 'table.contents.created')
+                    ->from('table.relationships')
+                    ->join('table.contents', 'table.relationships.cid = table.contents.cid')
+                    ->where('table.relationships.mid IN (' . implode(',', array_values($catMids)) . ')')
+                    ->where('table.contents.cid NOT IN (' . implode(',', array_map('intval', $exclude)) . ')')
+                    ->where('table.contents.type = ? AND table.contents.status = ? AND table.contents.created < ?', 'post', 'publish', $now)
+                    ->where("(table.contents.password IS NULL OR table.contents.password = '')")
+                    ->order('table.contents.created', Typecho_Db::SORT_DESC)
+                    ->limit($limit * 3)
+            );
+            if (is_array($catRows)) {
+                foreach ($catRows as $r) {
+                    if (!is_array($r) || !isset($r['cid'])) {
+                        continue;
+                    }
+                    $rid = (int)$r['cid'];
+                    if (!isset($picked[$rid])) {
+                        $picked[$rid] = $rid;
+                        if (count($picked) >= $limit) {
+                            break;
+                        }
+                    }
+                }
+            }
+        } catch (Exception $e) {
+            /* 忽略异常 */
+        }
+    }
+
+    if (empty($picked)) {
+        return;
+    }
+
+    $orderedIds = array_values($picked);
+    $posts = $db->fetchAll(
+        $db->select()->from('table.contents')
+            ->where('cid IN (' . implode(',', array_map('intval', $orderedIds)) . ')')
+            ->where('type = ? AND status = ?', 'post', 'publish'),
+        array(Typecho_Widget::widget('Widget_Abstract_Contents'), 'filter')
+    );
+    $byId = array();
+    if (is_array($posts)) {
+        foreach ($posts as $p) {
+            if (is_array($p) && isset($p['cid'])) {
+                $p = lumen_hydrate_content_row($p, false);
+                if (empty($p['hidden']) && !empty($p['permalink'])) {
+                    $byId[(int)$p['cid']] = $p;
+                }
+            }
+        }
+    }
+    if (empty($byId)) {
+        return;
+    }
+
+    $tzOffset = (int)$options->timezone;
+    $itemsHtml = '';
+    foreach ($orderedIds as $rid) {
+        if (!isset($byId[$rid])) {
+            continue;
+        }
+        $p = $byId[$rid];
+        $cleanHref = lumen_safe_url((string)$p['permalink']);
+        if ($cleanHref === '') {
+            continue;
+        }
+        $ts = isset($p['created']) ? (int)$p['created'] : 0;
+        $safeHref = htmlspecialchars($cleanHref, ENT_QUOTES, 'UTF-8');
+        $safeTitle = htmlspecialchars((string)$p['title'], ENT_QUOTES, 'UTF-8');
+        $itemsHtml .= '<li><a href="' . $safeHref . '">' . $safeTitle . '</a>';
+        if ($ts > 0) {
+            $itemsHtml .= '<time datetime="' . htmlspecialchars(gmdate('c', $ts), ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars(gmdate('Y-m-d', $ts + $tzOffset), ENT_QUOTES, 'UTF-8') . '</time>';
+        }
+        $itemsHtml .= '</li>' . PHP_EOL;
+    }
+    if ($itemsHtml === '') {
+        return;
+    }
+    echo '<section class="post-related" aria-label="相关文章">' . PHP_EOL;
+    echo '<h3 class="post-related-title">相关文章</h3>' . PHP_EOL;
+    echo '<ul class="post-related-list">' . PHP_EOL . $itemsHtml . '</ul>' . PHP_EOL . '</section>' . PHP_EOL;
 }
 
 /**
@@ -888,7 +1733,7 @@ function lumen_comment_author($obj, $autoLink = null, $noFollow = null) {
     $autoLink = $autoLink !== null ? $autoLink : $options->commentsShowUrl;
     $noFollow = $noFollow !== null ? $noFollow : $options->commentsUrlNofollow;
     $author = htmlspecialchars((string)$obj->author, ENT_QUOTES, 'UTF-8');
-    $url = isset($obj->url) ? lumen_safe_url($obj->url) : '';
+    $url = lumen_safe_url(lumen_get_prop($obj, 'url', ''));
     if ($url !== '' && $autoLink) {
         $isLocal = ($options->index !== '' && strpos($url, (string)$options->index) === 0);
         $rel = $noFollow ? 'external nofollow noopener noreferrer' : 'noopener noreferrer';
@@ -942,8 +1787,10 @@ function lumen_sidebar_posts($limit = 10, $order = 'created') {
     );
     if ($posts) {
         foreach ($posts as $post) {
+            $post = lumen_hydrate_content_row($post, false);
             $hidden = !empty($post['hidden']);
-            $href = ($hidden && lumen_is_on('PjaxOption', false)) ? '' : ' href="' . htmlspecialchars((string)$post['permalink'], ENT_QUOTES, 'UTF-8') . '"';
+            $safeLink = isset($post['permalink']) ? htmlspecialchars(lumen_safe_url((string)$post['permalink']), ENT_QUOTES, 'UTF-8') : '';
+            $href = ($safeLink === '' || ($hidden && lumen_is_on('PjaxOption', false))) ? '' : ' href="' . $safeLink . '"';
             echo '<li><a' . $href . '>' . htmlspecialchars((string)$post['title'], ENT_QUOTES, 'UTF-8') . '</a></li>' . PHP_EOL;
         }
     } else {
@@ -999,13 +1846,18 @@ function lumen_find_content($cid) {
             ->limit(1),
         array(Typecho_Widget::widget('Widget_Abstract_Contents'), 'filter')
     );
-    return is_array($row) ? $row : null;
+    return is_array($row) ? lumen_hydrate_content_row($row, false) : null;
 }
 
 /**
  * 按模板查找内容列表
  */
 function lumen_find_contents($template = null, $order = 'order', $sort = 'a', $publish = null) {
+    static $cache = array();
+    $key = ($template === null ? '*' : (string)$template) . '|' . (string)$order . '|' . (string)$sort . '|' . ($publish ? '1' : '0');
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
+    }
     $db = Typecho_Db::get();
     $dir = ($sort === 'a') ? Typecho_Db::SORT_ASC : Typecho_Db::SORT_DESC;
     $select = $db->select()->from('table.contents')
@@ -1018,7 +1870,15 @@ function lumen_find_contents($template = null, $order = 'order', $sort = 'a', $p
         $select->where('status = ?', 'publish');
     }
     $content = $db->fetchAll($select, array(Typecho_Widget::widget('Widget_Abstract_Contents'), 'filter'));
-    return empty($content) ? null : $content;
+    if (!empty($content) && is_array($content)) {
+        foreach ($content as $idx => $row) {
+            if (is_array($row)) {
+                $content[$idx] = lumen_hydrate_content_row($row, false);
+            }
+        }
+    }
+    $cache[$key] = empty($content) ? null : $content;
+    return $cache[$key];
 }
 
 /**
@@ -1041,10 +1901,13 @@ function lumen_whisper($sidebar = false) {
     if ($pages && isset($pages[0]['cid'])) {
         $page = $pages[0];
         $pTitle = htmlspecialchars((string)$page['title'], ENT_QUOTES, 'UTF-8');
-        $pLink = htmlspecialchars((string)$page['permalink'], ENT_QUOTES, 'UTF-8');
+        $pLinkRaw = isset($page['permalink']) ? lumen_safe_url((string)$page['permalink']) : '';
+        $pLink = htmlspecialchars($pLinkRaw, ENT_QUOTES, 'UTF-8');
         $titleHtml = $sidebar
             ? '<h3 class="widget-title">' . $pTitle . '</h3>'
-            : '<h2 class="post-title"><a href="' . $pLink . '">' . $pTitle . '</a><a class="more-dot" href="' . $pLink . '">···</a></h2>';
+            : ($pLink !== ''
+                ? '<h2 class="post-title"><a href="' . $pLink . '">' . $pTitle . '</a><a class="more-dot" href="' . $pLink . '">···</a></h2>'
+                : '<h2 class="post-title">' . $pTitle . '</h2>');
         $comment = $db->fetchAll(
             $db->select()->from('table.comments')
                 ->where('cid = ? AND status = ? AND parent = ?', (int)$page['cid'], 'approved', 0)
@@ -1059,7 +1922,7 @@ function lumen_whisper($sidebar = false) {
             $body = lumen_href_open(lumen_auto_link($body));
             $allowed = '<p><br><strong><a><img><pre><code>' . (string)$options->commentsHTMLTagAllowed;
             $body = strip_tags($body, $allowed);
-            if ($sidebar) {
+            if ($sidebar && $pLink !== '') {
                 $body .= PHP_EOL . '<li class="more"><a href="' . $pLink . '">查看更多…</a></li>';
             }
         } else {

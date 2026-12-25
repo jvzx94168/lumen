@@ -1,7 +1,8 @@
 <?php if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 $this->need('header.php');
 lumen_breadcrumbs($this);
-$catalogEnabled = lumen_option('catalog', 'open') === 'post' && isset($this->fields) && !empty($this->fields->catalog);
+$lumenFields = lumen_get_prop($this, 'fields', null);
+$catalogEnabled = lumen_option('catalog', 'open') === 'post' && is_object($lumenFields) && (bool)lumen_get_prop($lumenFields, 'catalog', false);
 $lumenUpdatedHtml = lumen_updated_date($this);
 ?>
 <article class="post">
@@ -14,6 +15,7 @@ $lumenUpdatedHtml = lumen_updated_date($this);
 <div class="post-content"<?php if ($catalogEnabled): ?> data-catalog-enabled="1"<?php endif; ?>>
 <?php $this->content(); ?>
 </div>
+<?php lumen_render_post_actions($this, true); ?>
 </article>
 <?php $this->need('comments.php'); ?>
 </div>
