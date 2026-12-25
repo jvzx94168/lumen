@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.10 - Clean, Warm & Minimalist Typecho Reading Theme
+   Lumen v1.0.11 - Clean, Warm & Minimalist Typecho Reading Theme
    Single/Dual-Column Layout / Fixed Glass Header / Light & Dark Modes
    Floating & Compact TOC / Pinned Code Toolbar / Responsive Mobile Drawer
    ========================================================================== */
@@ -1748,6 +1748,55 @@ body.lightbox-open {
   border-bottom: 1px solid var(--accent-underline);
 }
 
+.post-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+
+.post-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+}
+
+.post-action-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.post-action-btn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.post-action-btn.is-copied {
+  color: #15803d;
+  border-color: rgba(21, 128, 61, 0.36);
+  background: rgba(21, 128, 61, 0.08);
+}
+
+:root[data-theme="dark"] .post-action-btn.is-copied {
+  color: #86efac;
+  border-color: rgba(134, 239, 172, 0.36);
+  background: rgba(134, 239, 172, 0.10);
+}
+
 .post-near {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2481,7 +2530,9 @@ body.lightbox-open {
 .corner-tools {
   position: fixed;
   right: 24px;
+  right: max(24px, env(safe-area-inset-right));
   bottom: 28px;
+  bottom: max(28px, calc(16px + env(safe-area-inset-bottom)));
   z-index: 99;
   display: flex;
   flex-direction: column;
@@ -2522,15 +2573,29 @@ body.lightbox-open {
   display: block;
 }
 
+.scroll-btn.is-hidden-slot {
+  display: none;
+}
+
 .back-to-top {
   opacity: 0;
   visibility: hidden;
-  transform: translateY(10px);
+  pointer-events: none;
+  transform: translateY(8px);
 }
 
-.back-to-top.is-visible {
+.back-to-bottom {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-8px);
+}
+
+.back-to-top.is-visible,
+.back-to-bottom.is-visible {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
   transform: translateY(0);
 }
 
@@ -2563,11 +2628,13 @@ body.lightbox-open {
 
 .toc-mobile-panel {
   position: fixed;
-  right: 20px;
-  bottom: 84px;
+  right: 72px;
+  right: max(72px, calc(env(safe-area-inset-right) + 48px));
+  bottom: 28px;
+  bottom: max(28px, calc(16px + env(safe-area-inset-bottom)));
   z-index: 980;
-  width: min(280px, calc(100vw - 40px));
-  max-height: 56vh;
+  width: min(280px, calc(100vw - 88px));
+  max-height: 60vh;
   padding: 14px;
   border: 1px solid var(--border-color);
   border-radius: 12px;
@@ -3018,7 +3085,18 @@ body.toc-compact .toc-mobile-panel.is-open {
 
   .corner-tools {
     right: 16px;
+    right: max(16px, env(safe-area-inset-right));
     bottom: 20px;
+    bottom: max(20px, calc(12px + env(safe-area-inset-bottom)));
+  }
+
+  .toc-mobile-panel {
+    right: 60px;
+    right: max(60px, calc(env(safe-area-inset-right) + 44px));
+    bottom: 20px;
+    bottom: max(20px, calc(12px + env(safe-area-inset-bottom)));
+    width: min(260px, calc(100vw - 76px));
+    max-height: 58vh;
   }
 
   .tool-btn {
@@ -3096,6 +3174,7 @@ body.toc-compact .toc-mobile-panel.is-open {
   .code-fold-btn,
   .heading-anchor,
   .respond,
+  .post-actions,
   .post-near {
     display: none !important;
   }

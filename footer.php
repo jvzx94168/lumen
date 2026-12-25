@@ -1,6 +1,7 @@
 <?php if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 $lumenShowMusic = lumen_option('MusicSet', '0') !== '0' && trim((string)$this->options->MusicUrl) !== '';
 $lumenShowTop = lumen_is_on('scrollTop', true);
+$lumenShowBottom = lumen_is_on('scrollBottom', true);
 $lumenCatalogMode = (string)lumen_option('catalog', 'open');
 $lumenNeedJq = lumen_is_on('PjaxOption', false) || (lumen_option('AjaxLoad', '0') !== '0');
 $lumenCdn = lumen_option('cjCDN', 'jd');
@@ -26,7 +27,7 @@ $lumenCdn = lumen_option('cjCDN', 'jd');
 <?php endif; ?>
 </div>
 </footer>
-<?php if ($lumenShowTop || $lumenShowMusic || $lumenCatalogMode !== '0'): ?>
+<?php if ($lumenShowTop || $lumenShowBottom || $lumenShowMusic || $lumenCatalogMode !== '0'): ?>
 <div class="corner-tools">
 <?php if ($lumenCatalogMode !== '0'): ?>
 <button type="button" id="toc-mobile-btn" class="tool-btn toc-mobile-btn" aria-label="文章目录" aria-expanded="false" title="文章目录" hidden>
@@ -41,8 +42,13 @@ $lumenCdn = lumen_option('cjCDN', 'jd');
 <audio id="audio" data-src="<?php lumen_playlist(); ?>"<?php if ($this->options->MusicVol !== null && $this->options->MusicVol !== ''): ?> data-vol="<?php echo htmlspecialchars((string)$this->options->MusicVol, ENT_QUOTES, 'UTF-8'); ?>"<?php endif; ?> preload="none"></audio>
 <?php endif; ?>
 <?php if ($lumenShowTop): ?>
-<button type="button" id="back-to-top" class="tool-btn back-to-top" aria-label="回到顶部" title="回到顶部">
+<button type="button" id="back-to-top" class="tool-btn scroll-btn back-to-top" aria-label="回到顶部" title="回到顶部">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+</button>
+<?php endif; ?>
+<?php if ($lumenShowBottom): ?>
+<button type="button" id="back-to-bottom" class="tool-btn scroll-btn back-to-bottom" aria-label="回到底部" title="回到底部">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
 </button>
 <?php endif; ?>
 </div>

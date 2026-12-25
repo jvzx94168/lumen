@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lumen v1.0.10 - Clean, Warm & Minimalist Vanilla JS Engine
+   Lumen v1.0.11 - Clean, Warm & Minimalist Vanilla JS Engine
    Theme Toggle / Fixed Header / Reading Progress / Mobile Drawer
    Search Auto-Collapse / Pinned Code Toolbar + Copy / Table Wrap
    Floating & Compact TOC / Back to Top / Optional Music / Pjax & Ajax
@@ -525,6 +525,7 @@
                 wrapper.scrollIntoView({ behavior: "smooth", block: "start" });
               }
             }
+            runScrollHandlers();
           });
           wrapper.appendChild(foldBtn);
         } else if (pre.scrollHeight > 0) {
@@ -1161,21 +1162,95 @@
     };
   }
 
-  /* 10. Back to Top */
-  function initBackToTop() {
-    var btn = document.getElementById("back-to-top");
-    if (!btn) return;
+  /* 10. Back to Top & Back to Bottom */
+  function initScrollButtons() {
+    var topBtn = document.getElementById("back-to-top");
+    var bottomBtn = document.getElementById("back-to-bottom");
+    if (!topBtn && !bottomBtn) return;
 
-    btn.addEventListener("click", function () {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
+    function getScrollBehavior() {
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      return reduce ? "auto" : "smooth";
+    }
+
+    function setBtnVisible(el, visible, isShort) {
+      if (!el) return;
+      el.classList.toggle("is-hidden-slot", isShort);
+      var active = !isShort && visible;
+      el.classList.toggle("is-visible", active);
+      el.setAttribute("aria-hidden", active ? "false" : "true");
+      if (active) {
+        el.removeAttribute("tabindex");
+      } else {
+        el.setAttribute("tabindex", "-1");
+      }
+    }
+
+    if (topBtn) {
+      topBtn.addEventListener("click", function () {
+        window.scrollTo({ top: 0, behavior: getScrollBehavior() });
+      });
+    }
+
+    if (bottomBtn) {
+      bottomBtn.addEventListener("click", function () {
+        var maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        window.scrollTo({ top: maxY, behavior: getScrollBehavior() });
+      });
+    }
 
     function toggle() {
-      btn.classList.toggle("is-visible", window.scrollY > 300);
+      var scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      var isShort = scrollable <= 300;
+      var y = window.scrollY;
+      setBtnVisible(topBtn, y > 300, isShort);
+      setBtnVisible(bottomBtn, (scrollable - y) > 240, isShort);
     }
 
     onScroll(toggle);
+    window.addEventListener("resize", toggle);
+    window.addEventListener("load", toggle);
     toggle();
+  }
+
+  /* 10.1 Quiet Post Footer Actions (Copy Permalink / Print PDF) */
+  function enhancePostActions() {
+    var copyBtn = document.getElementById("copy-post-link");
+    if (copyBtn && !copyBtn.getAttribute("data-bound")) {
+      copyBtn.setAttribute("data-bound", "1");
+      var labelEl = copyBtn.querySelector("span");
+      var copyTimer = null;
+      copyBtn.addEventListener("click", function () {
+        var url = copyBtn.getAttribute("data-url") || window.location.href.split("#")[0];
+        if (copyTimer) clearTimeout(copyTimer);
+        copyText(url).then(
+          function () {
+            copyBtn.classList.add("is-copied");
+            if (labelEl) labelEl.textContent = "✓ 已复制";
+            copyTimer = setTimeout(function () {
+              copyBtn.classList.remove("is-copied");
+              if (labelEl) labelEl.textContent = "复制链接";
+            }, 1600);
+          },
+          function () {
+            if (labelEl) labelEl.textContent = "复制失败";
+            copyTimer = setTimeout(function () {
+              if (labelEl) labelEl.textContent = "复制链接";
+            }, 1600);
+          }
+        );
+      });
+    }
+
+    var printBtn = document.getElementById("print-post-btn");
+    if (printBtn && !printBtn.getAttribute("data-bound")) {
+      printBtn.setAttribute("data-bound", "1");
+      printBtn.addEventListener("click", function () {
+        if (typeof window.print === "function") {
+          window.print();
+        }
+      });
+    }
   }
 
   /* 11. Optional Background Music (No duplicate queue, safe error cap) */
@@ -1306,6 +1381,7 @@
     enhanceLinkIcons();
     enhanceCallouts();
     enhanceLightbox();
+    enhancePostActions();
     buildToc();
     enhanceHeadingAnchors();
   }
@@ -1462,7 +1538,7 @@
     initReadingProgress();
     initMobileNav();
     initSearch();
-    initBackToTop();
+    initScrollButtons();
     initMusic();
     initSidebarSticky();
     enhanceContent();
@@ -1470,7 +1546,7 @@
 
     if (window.console && window.console.log) {
       window.console.log(
-        "%c Lumen v1.0.10 %c 清爽而有温度 ",
+        "%c Lumen v1.0.11 %c 清爽而有温度 ",
         "color:#fff;background:#356bd8;padding:3px 6px;border-radius:3px 0 0 3px;font-weight:600",
         "color:#e2e8f0;background:#171d29;padding:3px 6px;border-radius:0 3px 3px 0"
       );

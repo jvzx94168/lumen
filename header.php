@@ -27,8 +27,21 @@ $lumenHeaderSub = trim((string)$this->options->headerSubtitle);
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="color-scheme" content="light dark" />
 <meta name="theme-color" id="lumen-theme-color" content="#fafafa" />
-<?php if ($this->options->favicon): ?>
-<link rel="shortcut icon" href="<?php echo htmlspecialchars((string)$this->options->favicon, ENT_QUOTES, 'UTF-8'); ?>" />
+<?php $lumenFavicon = trim((string)$this->options->favicon); if ($lumenFavicon !== ''):
+    $lumenFaviconSafe = htmlspecialchars($lumenFavicon, ENT_QUOTES, 'UTF-8');
+    $lumenFaviconPath = strtolower((string)parse_url($lumenFavicon, PHP_URL_PATH));
+    $lumenFaviconType = '';
+    if (substr($lumenFaviconPath, -4) === '.svg') {
+        $lumenFaviconType = ' type="image/svg+xml"';
+    } elseif (substr($lumenFaviconPath, -4) === '.png') {
+        $lumenFaviconType = ' type="image/png"';
+    } elseif (substr($lumenFaviconPath, -4) === '.ico') {
+        $lumenFaviconType = ' type="image/x-icon"';
+    } elseif (substr($lumenFaviconPath, -5) === '.webp') {
+        $lumenFaviconType = ' type="image/webp"';
+    }
+?>
+<link rel="icon" href="<?php echo $lumenFaviconSafe; ?>"<?php echo $lumenFaviconType; ?> />
 <?php endif; ?>
 <title><?php
 $this->archiveTitle(array(

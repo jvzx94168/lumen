@@ -5,7 +5,7 @@
  *
  * @package Lumen
  * @author JvZX
- * @version 1.0.10
+ * @version 1.0.11
  * @link https://jvzx.de
  */
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;

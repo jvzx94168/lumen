@@ -1,7 +1,7 @@
 <?php
 if (!defined('__TYPECHO_ROOT_DIR__')) exit;
 
-define('LUMEN_VERSION', '1.0.10');
+define('LUMEN_VERSION', '1.0.11');
 
 $lumenGravatar = Helper::options()->GravatarUrl;
 if (!defined('__TYPECHO_GRAVATAR_PREFIX__') && !empty($lumenGravatar)) {
@@ -172,6 +172,15 @@ function themeConfig($form) {
         _t('页面向下滚动超过 300px 时自动淡入显示。')
     );
     $form->addInput($scrollTop);
+
+    $scrollBottom = new Typecho_Widget_Helper_Form_Element_Radio(
+        'scrollBottom',
+        array(1 => _t('启用'), 0 => _t('关闭')),
+        1,
+        _t('右下角回到底部按钮'),
+        _t('与回到顶部按钮对称显示，便于长文快速跳至文末或评论区；短页面或接近底部时自动隐藏。')
+    );
+    $form->addInput($scrollBottom);
 
     $catalog = new Typecho_Widget_Helper_Form_Element_Radio(
         'catalog',
